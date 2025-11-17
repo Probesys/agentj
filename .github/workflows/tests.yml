@@ -3,7 +3,18 @@ name: CI
 on: [pull_request]
 
 jobs:
+
+  sensitive_files:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for sensitive files
+        run: ./scripts/sensitive_files_check.sh
+
   linters:
+    needs: sensitive_files
     env:
       NO_DOCKER: "true"
 
