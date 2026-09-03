@@ -68,3 +68,9 @@ when@test:
 
         App\Tests\Factory\:
             resource: '../tests/Factory'
+
+        App\Tests\Mock\:
+            resource: '../tests/Mock'
+
+        App\Service\AmavisProcessInterface:
+            alias: App\Tests\Mock\AmavisProcessMock

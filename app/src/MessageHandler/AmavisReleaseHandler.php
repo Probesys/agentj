@@ -5,18 +5,16 @@ namespace App\MessageHandler;
 use App\Amavis\MessageStatus;
 use App\Message;
 use App\Repository\MessageRecipientRepository;
+use App\Service\AmavisProcessInterface;
 use Psr\Log\LoggerInterface;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
-use Symfony\Component\Process\Process;
 
 #[AsMessageHandler]
 final class AmavisReleaseHandler
 {
     public function __construct(
-        #[Autowire(param: 'app.amavisd-release')]
-        private string $amavisdReleaseCommand,
+        private AmavisProcessInterface $amavisProcess,
         private MessageRecipientRepository $messageRecipientRepository,
         private LoggerInterface $logger,
         private LockFactory $lockFactory,
@@ -82,25 +80,14 @@ final class AmavisReleaseHandler
             return;
         }
 
-        $process = new Process([
-            $this->amavisdReleaseCommand,
-            $messageRecipient->getMessage()->getQuarLoc(),
-            $messageRecipient->getMessage()->getSecretId(),
-            $messageRecipient->getAddress()->getEmail(),
-        ]);
+        $success = $this->amavisProcess->run($messageRecipient);
 
-        $process->run(
-            function ($type, $buffer) use ($messageRecipient) {
-                $messageRecipient->setAmavisOutput($buffer);
-            }
-        );
-
-        if (!$process->isSuccessful()) {
+        if (!$success) {
             $this->logger->error('Amavis release failed', [
                 'mailId' => $messageRecipient->getMailId(),
                 'partitionTag' => $messageRecipient->getPartitionTag(),
                 'rseqnum' => $messageRecipient->getRseqnum(),
-                'output' => $process->getErrorOutput(),
+                'output' => $messageRecipient->getAmavisOutput(),
             ]);
             $messageRecipient->setStatus(MessageStatus::ERROR);
         } else {
