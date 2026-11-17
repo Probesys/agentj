@@ -9,23 +9,27 @@ use App\Entity\MessageRecipient;
 use App\Entity\SenderRule;
 use App\Entity\User;
 use App\Message\AmavisRelease;
+use App\Repository\GroupRepository;
 use App\Repository\MessageRecipientRepository;
 use App\Repository\MessageRepository;
 use App\Repository\RuleAddressRepository;
 use App\Repository\SenderRuleRepository;
 use App\Repository\UserRepository;
 use App\Util\Email;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 class MessageService
 {
     public function __construct(
         private MessageBusInterface $bus,
+        private EntityManagerInterface $entityManager,
         private RuleAddressRepository $ruleAddressRepository,
         private MessageRecipientRepository $messageRecipientRepository,
         private MessageRepository $messageRepository,
         private UserRepository $userRepository,
         private SenderRuleRepository $senderRuleRepository,
+        private GroupRepository $groupRepository,
         private CryptEncryptService $cryptEncryptService,
         private SpamassassinService $spamassassinService,
     ) {
@@ -50,6 +54,10 @@ class MessageService
         $recipient = $messageRecipient->getAddress();
         $userAndAliases = $this->userRepository->findUserAndAliasesByAddress($recipient);
 
+        if (count($userAndAliases) === 0) {
+            return true;
+        }
+
         foreach ($userAndAliases as $user) {
             $this->senderRuleRepository->updateOrCreateRule(
                 $user,
@@ -58,28 +66,9 @@ class MessageService
                 type: $validationSource,
                 priority: SenderRule::PRIORITY_USER,
             );
-
-            $messageRecipientsToRelease = $this->messageRecipientRepository->findSentToUserByEmail(
-                $user,
-                $message->getFromAddr(),
-            );
-
-            $domain = $user->getDomain();
-            $domainSpamLevel = $domain->getAuthorizedSendersSpamLevel();
-
-            foreach ($messageRecipientsToRelease as $messageRecipientToRelease) {
-                $isSameSender = $this->hasSameSender($messageRecipientToRelease, $senderEmail);
-                $isSpam = $messageRecipientToRelease->isSpamAtLevel($domainSpamLevel);
-                if (!$isSameSender || $isSpam) {
-                    continue;
-                }
-
-                $this->dispatchRelease($messageRecipientToRelease, MessageStatus::AUTHORIZED);
-            }
         }
 
-        $message->setStatus(MessageStatus::AUTHORIZED);
-        $this->messageRepository->save($message);
+        $this->releaseMessagesForRecipient($userAndAliases[0], $message->getFromAddr());
 
         return true;
     }
@@ -105,7 +94,6 @@ class MessageService
 
         $domainUser = $this->userRepository->findDomainUser($recipientDomainName);
         $domain = $domainUser->getDomain();
-        $domainSpamLevel = $domain->getAuthorizedSendersSpamLevel();
 
         $this->senderRuleRepository->updateOrCreateRule(
             $domainUser,
@@ -115,23 +103,7 @@ class MessageService
             priority: SenderRule::PRIORITY_DOMAIN,
         );
 
-        $messageRecipientsToRelease = $this->messageRecipientRepository->findSentToDomainByEmail(
-            $domain,
-            $message->getFromAddr(),
-        );
-
-        foreach ($messageRecipientsToRelease as $messageRecipientToRelease) {
-            $isSameSender = $this->hasSameSender($messageRecipientToRelease, $senderEmail);
-            $isSpam = $messageRecipientToRelease->isSpamAtLevel($domainSpamLevel);
-            if (!$isSameSender || $isSpam) {
-                continue;
-            }
-
-            $this->dispatchRelease($messageRecipientToRelease, MessageStatus::AUTHORIZED);
-        }
-
-        $message->setStatus(MessageStatus::AUTHORIZED);
-        $this->messageRepository->save($message);
+        $this->reprocessMessagesForDomain($domain, $message->getFromAddr());
 
         return true;
     }
@@ -155,6 +127,10 @@ class MessageService
         $recipient = $messageRecipient->getAddress();
         $userAndAliases = $this->userRepository->findUserAndAliasesByAddress($recipient);
 
+        if (count($userAndAliases) === 0) {
+            return true;
+        }
+
         foreach ($userAndAliases as $user) {
             $this->senderRuleRepository->updateOrCreateRule(
                 $user,
@@ -163,29 +139,9 @@ class MessageService
                 type: $validationSource,
                 priority: SenderRule::PRIORITY_USER,
             );
-
-            $messageRecipientsToBan = $this->messageRecipientRepository->findSentToUserByEmail(
-                $user,
-                $message->getFromAddr()
-            );
-
-            foreach ($messageRecipientsToBan as $messageRecipientToBan) {
-                $isSameSender = $this->hasSameSender($messageRecipientToBan, $senderEmail);
-                if (
-                    !$isSameSender ||
-                    $messageRecipientToBan->isVirus() ||
-                    $messageRecipientToBan->isAlreadyReleased()
-                ) {
-                    continue;
-                }
-
-                $messageRecipientToBan->setStatus(MessageStatus::BANNED);
-                $this->messageRecipientRepository->save($messageRecipientToBan);
-            }
         }
 
-        $message->setStatus(MessageStatus::BANNED);
-        $this->messageRepository->save($message);
+        $this->banMessagesForRecipient($userAndAliases[0], $message->getFromAddr());
 
         return true;
     }
@@ -219,29 +175,164 @@ class MessageService
             priority: SenderRule::PRIORITY_DOMAIN,
         );
 
-        $messageRecipientsToBan = $this->messageRecipientRepository->findSentToDomainByEmail(
-            $domainUser->getDomain(),
-            $message->getFromAddr(),
+        $this->reprocessMessagesForDomain($domainUser->getDomain(), $message->getFromAddr());
+
+        return true;
+    }
+
+    public function reprocessMessagesForDomain(Domain $domain, string $senderEmail): void
+    {
+        if (!$domain->getActive()) {
+            return;
+        }
+
+        $messageRecipients = $this->messageRecipientRepository->findSentToDomainByEmail(
+            $domain,
+            $senderEmail,
         );
 
-        foreach ($messageRecipientsToBan as $messageRecipientToBan) {
-            $isSameSender = $this->hasSameSender($messageRecipientToBan, $senderEmail);
-            if (
-                !$isSameSender ||
-                $messageRecipientToBan->isVirus() ||
-                $messageRecipientToBan->isAlreadyReleased()
-            ) {
+        foreach ($messageRecipients as $messageRecipient) {
+            $address = $messageRecipient->getAddress();
+            $user = $this->userRepository->findOneByAddress($address);
+            $message = $messageRecipient->getMessage();
+
+            $this->reprocessMessagesForUser($user, $message->getFromAddr());
+        }
+    }
+
+    /**
+     * @param array<int> $groupIds
+     */
+    public function reprocessMessagesForGroups(array $groupIds): void
+    {
+        foreach ($groupIds as $groupId) {
+            $group = $this->groupRepository->findOneBy(['id' => $groupId]);
+            if (!$group || !$group->getActive()) {
                 continue;
             }
 
-            $messageRecipientToBan->setStatus(MessageStatus::BANNED);
-            $this->messageRecipientRepository->save($messageRecipientToBan);
+            $users = $group->getUsers();
+
+            foreach ($users as $user) {
+                foreach ($group->getGroupRules() as $groupRule) {
+                    $email = $groupRule->getRuleAddress()->getEmail();
+
+                    if (!Email::validate($email)) {
+                        continue;
+                    }
+
+                    $this->reprocessMessagesForUser($user, $email);
+                }
+            }
+        }
+    }
+
+    public function reprocessMessagesForUser(User $user, string $senderEmail): void
+    {
+        $rule = $this->senderRuleRepository->getApplicableSenderRule($senderEmail, $user->getEmail());
+
+        if (!in_array($rule, ['allow', 'accept', 'block'])) {
+            return;
         }
 
-        $message->setStatus(MessageStatus::BANNED);
-        $this->messageRepository->save($message);
+        match ($rule) {
+            'allow' => $this->releaseMessagesForRecipient(
+                $user,
+                $senderEmail,
+                checkSpam: false,
+            ),
+            'accept' => $this->releaseMessagesForRecipient(
+                $user,
+                $senderEmail,
+                checkSpam: true,
+            ),
+            'block' => $this->banMessagesForRecipient(
+                $user,
+                $senderEmail,
+            ),
+            default => throw new \LogicException("{$rule} rule is invalid here."),
+        };
+    }
 
-        return true;
+    /**
+     * Release all the pending emails sent by $senderEmail to the $recipient user.
+     */
+    private function releaseMessagesForRecipient(
+        User $recipient,
+        string $senderEmail,
+        bool $checkSpam = true,
+    ): void {
+        $userAndAliases = $recipient->getUserAndAliases();
+
+        foreach ($userAndAliases as $user) {
+            $domain = $user->getDomain();
+            $domainSpamLevel = $domain->getAuthorizedSendersSpamLevel();
+
+            $messageRecipientsToRelease = $this->messageRecipientRepository->findSentToUserByEmail(
+                $user,
+                $senderEmail,
+            );
+
+            $messages = [];
+
+            foreach ($messageRecipientsToRelease as $messageRecipientToRelease) {
+                $isSameSender = $this->hasSameSender($messageRecipientToRelease, $senderEmail);
+                $isSpam = $checkSpam && $messageRecipientToRelease->isSpamAtLevel($domainSpamLevel);
+
+                if (!$isSameSender || $isSpam) {
+                    continue;
+                }
+
+                $this->dispatchRelease($messageRecipientToRelease, MessageStatus::AUTHORIZED);
+                $messages[] = $messageRecipientToRelease->getMessage();
+            }
+
+            foreach ($messages as $message) {
+                $message->setStatus(MessageStatus::AUTHORIZED);
+                $this->messageRepository->save($message, flush: false);
+            }
+
+            $this->entityManager->flush();
+        }
+    }
+
+    /**
+     * Ban all the pending emails sent by $senderEmail to the $recipient user.
+     */
+    private function banMessagesForRecipient(User $recipient, string $senderEmail): void
+    {
+        $userAndAliases = $recipient->getUserAndAliases();
+
+        foreach ($userAndAliases as $user) {
+            $messageRecipientsToBan = $this->messageRecipientRepository->findSentToUserByEmail(
+                $user,
+                $senderEmail,
+            );
+
+            $messages = [];
+
+            foreach ($messageRecipientsToBan as $messageRecipientToBan) {
+                $isSameSender = $this->hasSameSender($messageRecipientToBan, $senderEmail);
+                if (
+                    !$isSameSender ||
+                    $messageRecipientToBan->isVirus() ||
+                    $messageRecipientToBan->isAlreadyReleased()
+                ) {
+                    continue;
+                }
+
+                $messageRecipientToBan->setStatus(MessageStatus::BANNED);
+                $this->messageRecipientRepository->save($messageRecipientToBan, flush: false);
+                $messages[] = $messageRecipientToBan->getMessage();
+            }
+
+            foreach ($messages as $message) {
+                $message->setStatus(MessageStatus::BANNED);
+                $this->messageRepository->save($message, flush: false);
+            }
+
+            $this->entityManager->flush();
+        }
     }
 
     private function hasSameSender(MessageRecipient $messageRecipient, string $senderEmail): bool
