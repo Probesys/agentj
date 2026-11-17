@@ -19,12 +19,12 @@ class BaseMessageRecipient
     #[ORM\Column(name: 'partition_tag', type: 'integer', nullable: false)]
     #[ORM\Id]
     #[ORM\GeneratedValue(strategy: 'NONE')]
-    private int $partitionTag = 0;
+    protected int $partitionTag = 0;
 
     #[ORM\Column(name: 'mail_id', type: Types::BINARY, length: 255, nullable: false)]
     #[ORM\Id]
     #[ORM\GeneratedValue(strategy: 'NONE')]
-    private string $mailId; /** @phpstan-ignore property.onlyRead */
+    protected string $mailId;
 
     #[ORM\Column(name: 'rseqnum', type: 'integer', nullable: false)]
     #[ORM\Id]

@@ -104,6 +104,8 @@ class AmavisProcessTest extends TestCase
         $address = self::createStub(Address::class);
         $address->method('getEmail')->willReturn('user@example.com');
         $message = self::createStub(Message::class);
+        $message->method('getPartitionTag')->willReturn(0);
+        $message->method('getMailId')->willReturn('abcdef');
         $message->method('getQuarLoc')->willReturn('quar-loc');
         $message->method('getSecretId')->willReturn('secret-id');
         $messageRecipient = new MessageRecipient();

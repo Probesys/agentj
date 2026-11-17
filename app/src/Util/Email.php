@@ -32,7 +32,7 @@ class Email
             return '';
         }
 
-        return $parsedEmail->simpleAddress;
+        return self::normalize($parsedEmail->simpleAddress);
     }
 
     /**

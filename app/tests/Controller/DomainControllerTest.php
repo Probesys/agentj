@@ -2,9 +2,16 @@
 
 namespace App\Tests\Controller;
 
+use App\Amavis\MessageStatus;
 use App\Tests\Factory\DomainFactory;
+use App\Tests\Factory\MessageFactory;
+use App\Tests\Factory\MessageRecipientFactory;
 use App\Tests\Factory\PolicyFactory;
+use App\Tests\Factory\RuleAddressFactory;
+use App\Tests\Factory\SenderRuleFactory;
 use App\Tests\Factory\UserFactory;
+use App\Tests\FactoryHelper;
+use App\Tests\MessageHelper;
 use App\Tests\SessionHelper;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -15,6 +22,8 @@ use Zenstruck\Foundry\Test\ResetDatabase;
 class DomainControllerTest extends WebTestCase
 {
     use Factories;
+    use FactoryHelper;
+    use MessageHelper;
     use ResetDatabase;
     use SessionHelper;
 
@@ -128,6 +137,72 @@ class DomainControllerTest extends WebTestCase
         self::assertEquals(10, $updatedDomain->getAuthorizedSendersSpamLevel());
 
         self::assertResponseRedirects('/domain/?id=' . $domain->getId());
+    }
+
+    public function testCreateDomainRuleShouldApplyOnPendingMessages(): void
+    {
+        $client = static::createClient();
+        $superAdmin = UserFactory::new()->superAdmin()->create();
+        $client->loginUser($superAdmin);
+        $domain = DomainFactory::createOne();
+        $otherDomain = DomainFactory::createOne();
+        $sender = UserFactory::new()->user($otherDomain)->create();
+        $recipient1 = UserFactory::new()->user($domain)->create();
+        $recipient2 = UserFactory::new()->user($otherDomain)->create();
+        $message = MessageFactory::new()
+            ->from($sender->getEmail())
+            ->untreated()
+            ->create();
+        $messageRecipient1 = MessageRecipientFactory::new()
+            ->to($recipient1)
+            ->untreated()
+            ->create([
+                'message' => $message,
+                'rseqnum' => 1,
+            ]);
+        $messageRecipient2 = MessageRecipientFactory::new()
+            ->to($recipient2)
+            ->untreated()
+            ->create([
+                'message' => $message,
+                'rseqnum' => 2,
+            ]);
+        $initialSenderRuleCont = SenderRuleFactory::count();
+
+        $token = $this->generateCsrfToken($client, 'domain-sender-rule-create');
+        $payload = [
+            "form" => [
+                "email" => $sender->getEmail(),
+                "wbRule" => "block",
+                "_token" => $token,
+            ],
+        ];
+        $url = '/domain/' . $domain->getId() . '/rules/new';
+        $client->request('POST', $url, $payload);
+
+        // SenderRule for domain has been created
+        self::assertSame($initialSenderRuleCont + 1, SenderRuleFactory::count());
+        $senderRuleAddress = RuleAddressFactory::find([
+            'email' => $sender->getEmail(),
+        ]);
+        $domainUser = UserFactory::repository()->findDomainUser($domain->getDomain());
+        SenderRuleFactory::assert()->exists([
+            'user' => $domainUser,
+            'senderRuleAddress' => $senderRuleAddress,
+            'wb' => 'B',
+        ]);
+        // But Message and MessageRecipient status have been reprocessed for
+        // recipient1 that is hosted on this domain.
+        // Message and MessageRecipient status remained untouched for
+        // recipient2 that is hosted on another domain.
+        $this->refresh($message);
+        $this->refresh($messageRecipient1);
+        $this->refresh($messageRecipient2);
+        self::assertSame(MessageStatus::BANNED, $message->getStatus());
+        // MessageRecipient of User member of Group 1 banned
+        self::assertSame(MessageStatus::BANNED, $messageRecipient1->getStatus());
+        // MessageRecipient of User member of Group 2 untouched
+        self::assertSame(MessageStatus::UNTREATED, $messageRecipient2->getStatus());
     }
 
     /**

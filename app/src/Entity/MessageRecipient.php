@@ -33,6 +33,8 @@ class MessageRecipient extends BaseMessageRecipient
     public function setMessage(Message $message): self
     {
         $this->message = $message;
+        $this->partitionTag = $message->getPartitionTag();
+        $this->mailId = $message->getMailId();
 
         return $this;
     }

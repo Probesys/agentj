@@ -130,7 +130,7 @@ class SenderRule
         return $this->senderRuleAddress;
     }
 
-    public function getPriority(): int
+    public function getPriority(): ?int
     {
         return $this->priority;
     }
@@ -138,6 +138,26 @@ class SenderRule
     public function setPriority(?int $priority): self
     {
         $this->priority = $priority;
+
+        return $this;
+    }
+
+    public function computePriority(): self
+    {
+        $isDomainRule = str_starts_with($this->getUser()->getEmail(), '@');
+        $isGroupRule = $this->getGroup() !== null;
+
+        if ($isGroupRule && $this->getGroup()->getOverrideUser()) {
+            $priority = self::PRIORITY_GROUP_OVERRIDE;
+        } elseif ($isGroupRule) {
+            $priority = self::PRIORITY_GROUP;
+        } elseif ($isDomainRule) {
+            $priority = self::PRIORITY_DOMAIN;
+        } else {
+            $priority = self::PRIORITY_USER;
+        }
+
+        $this->setPriority($priority);
 
         return $this;
     }

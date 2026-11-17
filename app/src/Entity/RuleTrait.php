@@ -33,15 +33,22 @@ trait RuleTrait
     /**
      * @return WbRule
      */
-    public function getWbRule(): string
+    public static function calculateWbRule(string $wb): string
     {
-        return match ($this->getWb()) {
+        return match ($wb) {
             'W', 'Y' => 'allow',
             'B', 'N' => 'block',
             '0' => 'enabled',
             '' => 'none',
             default => 'accept',
         };
+    }
+    /**
+     * @return WbRule
+     */
+    public function getWbRule(): string
+    {
+        return self::calculateWbRule($this->getWb());
     }
 
     public function getWbRuleName(): TranslatableMessage

@@ -2,7 +2,9 @@
 
 namespace App\Tests\Controller;
 
+use App\Amavis\MessageStatus;
 use App\Entity\Address;
+use App\Entity\Domain;
 use App\Entity\SenderRule;
 use App\Entity\User;
 use App\Model\LogAction;
@@ -10,9 +12,12 @@ use App\Service\SenderRuleService;
 use App\Tests\Factory\AddressFactory;
 use App\Tests\Factory\DomainFactory;
 use App\Tests\Factory\LogFactory;
+use App\Tests\Factory\MessageFactory;
+use App\Tests\Factory\MessageRecipientFactory;
 use App\Tests\Factory\RuleAddressFactory;
 use App\Tests\Factory\SenderRuleFactory;
 use App\Tests\Factory\UserFactory;
+use App\Tests\FactoryHelper;
 use App\Tests\MessageHelper;
 use App\Tests\SessionHelper;
 use App\Util\Url;
@@ -28,6 +33,7 @@ use Zenstruck\Foundry\Test\ResetDatabase;
 class SenderRuleControllerTest extends WebTestCase
 {
     use Factories;
+    use FactoryHelper;
     use MessageHelper;
     use ResetDatabase;
     use SessionHelper;
@@ -43,6 +49,7 @@ class SenderRuleControllerTest extends WebTestCase
         $this->client = static::createClient();
         $this->translator = static::getContainer()->get(TranslatorInterface::class);
     }
+
     public function testPostCreateSenderRuleCreatesRuleForUser(): void
     {
         $user = UserFactory::new()->user()->create();
@@ -66,6 +73,40 @@ class SenderRuleControllerTest extends WebTestCase
         self::assertSame('block', $senderRule->getWbRule());
         self::assertSame(SenderRule::TYPE_USER, $senderRule->getType());
         self::assertSame(SenderRule::PRIORITY_USER, $senderRule->getPriority());
+    }
+
+    public function testPostCreateSenderRuleReprocessPendingEmails(): void
+    {
+        $sender = UserFactory::new()->user()->create();
+        $recipient = UserFactory::new()->user()->create();
+        $this->client->loginUser($recipient);
+        $message = MessageFactory::new()
+            ->from($sender->getEmail())
+            ->untreated()
+            ->create();
+        $messageRecipient = MessageRecipientFactory::new()
+            ->to($recipient)
+            ->untreated()
+            ->create([
+                'message' => $message,
+                'rseqnum' => 1,
+            ]);
+
+        $csrfToken = $this->generateCsrfToken($this->client, 'sender_rule');
+        $this->client->request(Request::METHOD_POST, '/rules/new/W', [
+            'sender_rule' => [
+                '_token' => $csrfToken,
+                'email' => $sender->getEmail(),
+            ],
+        ]);
+
+        self::assertResponseIsSuccessful();
+        $senderRule = $this->getSenderRule($recipient, $sender->getEmail());
+        self::assertSame('accept', $senderRule->getWbRule());
+        self::assertSame(SenderRule::TYPE_USER, $senderRule->getType());
+        self::assertSame(SenderRule::PRIORITY_USER, $senderRule->getPriority());
+        self::assertSame(MessageStatus::AUTHORIZED, $message->getStatus());
+        self::assertSame(MessageStatus::AUTHORIZED, $messageRecipient->getStatus());
     }
 
     public function testPostCreateSenderRuleFailsForAdmins(): void
@@ -445,7 +486,7 @@ class SenderRuleControllerTest extends WebTestCase
         $admin = UserFactory::new()->admin([$domain])->create();
         $this->client->loginUser($admin);
 
-        $this->importSenderRules($domain->getId(), "allowed@example.org\n");
+        $this->importSenderRules($domain, "allowed@example.org\n", 'W');
 
         self::assertSelectorTextContains(
             '.flash-success',
@@ -460,7 +501,7 @@ class SenderRuleControllerTest extends WebTestCase
         $admin = UserFactory::new()->admin([$domain])->create();
         $this->client->loginUser($admin);
 
-        $this->importSenderRules($domain->getId(), "<html><body>\nallowed@example.org\n</body></html>\n");
+        $this->importSenderRules($domain, "<html><body>\nallowed@example.org\n</body></html>\n", 'W');
 
         self::assertSelectorTextContains(
             '.alert-danger',
@@ -469,17 +510,71 @@ class SenderRuleControllerTest extends WebTestCase
         self::assertSame(0, RuleAddressFactory::count(['email' => 'allowed@example.org']));
     }
 
-    private function importSenderRules(?int $domainId, string $content): void
+    public function testImportSenderRuleActionReprocessPendingEmailsOnAuthorize(): void
+    {
+        $domain = DomainFactory::createOne();
+        $admin = UserFactory::new()->admin([$domain])->create();
+        $this->client->loginUser($admin);
+        $sender = UserFactory::new()->user()->create();
+        $recipient = UserFactory::new()->user($domain)->create();
+        $messageRecipient = MessageRecipientFactory::new()
+            ->from($sender->getEmail())
+            ->to($recipient)
+            ->untreated()
+            ->create();
+        $initialSenderRuleCount = SenderRuleFactory::count();
+
+        $this->importSenderRules($domain, "{$sender->getEmail()}\n", 'W');
+
+        self::assertSame($initialSenderRuleCount + 1, SenderRuleFactory::count());
+        // reprocessMessagesForUser broke the Doctrine cache, so we have to
+        // refresh the entity manually.
+        $messageRecipient = MessageRecipientFactory::find([
+            'partitionTag' => $messageRecipient->getPartitionTag(),
+            'mailId' => $messageRecipient->getMailId(),
+            'rseqnum' => $messageRecipient->getRseqnum(),
+        ]);
+        self::assertSame(MessageStatus::AUTHORIZED, $messageRecipient->getStatus());
+    }
+
+    public function testImportSenderRuleActionReprocessPendingEmailsOnBlocking(): void
+    {
+        $domain = DomainFactory::createOne();
+        $admin = UserFactory::new()->admin([$domain])->create();
+        $this->client->loginUser($admin);
+        $sender = UserFactory::new()->user()->create();
+        $recipient = UserFactory::new()->user($domain)->create();
+        $messageRecipient = MessageRecipientFactory::new()
+            ->from($sender->getEmail())
+            ->to($recipient)
+            ->untreated()
+            ->create();
+        $initialSenderRuleCount = SenderRuleFactory::count();
+
+        $this->importSenderRules($domain, "{$sender->getEmail()}\n", 'B');
+
+        self::assertSame($initialSenderRuleCount + 1, SenderRuleFactory::count());
+        // reprocessMessagesForUser broke the Doctrine cache, so we have to
+        // refresh the entity manually.
+        $messageRecipient = MessageRecipientFactory::find([
+            'partitionTag' => $messageRecipient->getPartitionTag(),
+            'mailId' => $messageRecipient->getMailId(),
+            'rseqnum' => $messageRecipient->getRseqnum(),
+        ]);
+        self::assertSame(MessageStatus::BANNED, $messageRecipient->getStatus());
+    }
+
+    private function importSenderRules(Domain $domain, string $content, string $type): void
     {
         $filePath = (string) tempnam(sys_get_temp_dir(), 'import');
         file_put_contents($filePath, $content);
 
         // The browser claims that the file is a text file, whatever its content.
         $file = new UploadedFile($filePath, 'senders.txt', 'text/plain', null, true);
-        $crawler = $this->client->request(Request::METHOD_GET, '/rules/admin/import/W');
+        $crawler = $this->client->request(Request::METHOD_GET, "/rules/admin/import/{$type}");
         $csrfToken = $crawler->filter('input[name="import[_token]"]')->attr('value');
-        $this->client->request(Request::METHOD_POST, '/rules/admin/import/W', [
-            'import' => ['_token' => $csrfToken, 'domain' => $domainId],
+        $this->client->request(Request::METHOD_POST, "/rules/admin/import/{$type}", [
+            'import' => ['_token' => $csrfToken, 'domain' => $domain->getId()],
         ], [
             'import' => ['attachment' => $file],
         ], [

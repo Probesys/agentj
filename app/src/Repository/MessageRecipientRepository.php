@@ -126,7 +126,7 @@ class MessageRecipientRepository extends BaseRepository
     }
 
     /**
-     * Return all message recipients sent by $senderFrom to $recipientUser.
+     * Return all message recipients sent by $senderAddress to $recipientUser.
      *
      * This method is used to fetch the messages sent by a sender who just had
      * been authorized or banned by a user. It fetches the messages by using
@@ -142,7 +142,7 @@ class MessageRecipientRepository extends BaseRepository
      *
      * @return MessageRecipient[]
      */
-    public function findSentToUserByEmail(User $recipientUser, string $senderFrom): array
+    public function findSentToUserByEmail(User $recipientUser, string $senderEmailAddress): array
     {
         $query = $this->getEntityManager()->createQuery(<<<SQL
             SELECT mr
@@ -150,18 +150,18 @@ class MessageRecipientRepository extends BaseRepository
             JOIN mr.message m
             JOIN mr.address ra
             WHERE ra.email = :recipientEmail
-            AND m.fromAddr = :senderFrom
+            AND m.fromAddr = :senderEmailAddress
             AND mr.status IS NOT NULL
         SQL);
 
         $query->setParameter('recipientEmail', $recipientUser->getEmail());
-        $query->setParameter('senderFrom', $senderFrom);
+        $query->setParameter('senderEmailAddress', $senderEmailAddress);
 
         return $query->getResult();
     }
 
     /**
-     * Return all message recipients sent by $senderFrom to $recipientDomain.
+     * Return all message recipients sent by $senderEmailAddress to $recipientDomain.
      *
      * As for findSentToUserByEmail, this method fetches the messages by using
      * the raw "From" value. See above for the reasons.
@@ -172,7 +172,7 @@ class MessageRecipientRepository extends BaseRepository
      *
      * @return MessageRecipient[]
      */
-    public function findSentToDomainByEmail(Domain $recipientDomain, string $senderFrom): array
+    public function findSentToDomainByEmail(Domain $recipientDomain, string $senderEmailAddress): array
     {
         $query = $this->getEntityManager()->createQuery(<<<SQL
             SELECT mr
@@ -180,7 +180,7 @@ class MessageRecipientRepository extends BaseRepository
             JOIN mr.message m
             JOIN mr.address ra
             WHERE ra.domain = :recipientReverseDomainName
-            AND m.fromAddr = :senderFrom
+            AND m.fromAddr = :senderEmailAddress
             AND mr.status IS NOT NULL
         SQL);
 
@@ -188,7 +188,7 @@ class MessageRecipientRepository extends BaseRepository
         $reverseDomainName = Url::reverseDomainName($domainName);
 
         $query->setParameter('recipientReverseDomainName', $reverseDomainName);
-        $query->setParameter('senderFrom', $senderFrom);
+        $query->setParameter('senderEmailAddress', $senderEmailAddress);
 
         return $query->getResult();
     }

@@ -65,12 +65,12 @@ class GroupType extends AbstractType
                 'required' => true,
                 'query_builder' => function (DomainRepository $rep) use ($user) {
                     $builder = $rep->createQueryBuilder('d')
-                        ->leftJoin('d.users', 'u')
+                        ->leftJoin('d.admins', 'a')
                         ->where('d.active = 1 ')
                         ->orderBy('d.domain', 'asc');
 
                     if ($user) {
-                        $builder->where('u.id = :user');
+                        $builder->where('a.id = :user');
                         $builder->setParameter('user', $user);
                     }
 
