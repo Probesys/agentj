@@ -6,6 +6,9 @@
 
 {% block customisation_body %}
     {{ form_start(form) }}
+        {# E.g. the request exceeds the PHP post_max_size. #}
+        {{ form_errors(form) }}
+
         {{ form_row(form.defaultLang) }}
         {{ form_row(form.logoFile) }}
 
