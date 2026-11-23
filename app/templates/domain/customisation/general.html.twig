@@ -6,6 +6,8 @@
 
 {% block customisation_body %}
     {{ form_start(form) }}
+        {{ form_errors(form) }}
+
         {{ form_row(form.defaultLang) }}
         {{ form_row(form.logoFile) }}
 
