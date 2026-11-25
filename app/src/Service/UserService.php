@@ -143,9 +143,19 @@ class UserService
             $user->addSenderRule($newRule);
         }
 
-        // We should remove the rules that do no exist on parent user,
-        // but when emails are sent from an alias, rules that are created
-        // would be also removed.
+        $rulesToRemove = array_udiff(
+            $existingRules,
+            $userSenderRules,
+            fn(SenderRule $a, SenderRule $b) => $this->senderRuleKey($a) <=> $this->senderRuleKey($b),
+        );
+
+        // Remove the rules that do not exist on parent user.
+        foreach ($rulesToRemove as $rule) {
+            $this->em->remove($rule);
+            // The user is part of the SenderRule identifier, so it must not
+            // be unset (as User::removeSenderRule does).
+            $user->getSenderRules()->removeElement($rule);
+        }
     }
 
     /**
