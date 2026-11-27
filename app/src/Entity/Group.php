@@ -66,7 +66,7 @@ class Group implements HasDomainInterface
     private ?bool $overrideUser = null;
 
     #[ORM\Column(type: 'boolean', nullable: true)]
-    private ?bool $active = null;
+    private ?bool $active = true;
 
     #[ORM\Column(type: 'integer', nullable: true)]
     private ?int $priority = 1;
