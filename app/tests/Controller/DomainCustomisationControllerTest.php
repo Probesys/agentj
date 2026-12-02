@@ -63,6 +63,7 @@ class DomainCustomisationControllerTest extends WebTestCase
         $this->submitLogo($domain->getId(), $htmlFilePath);
 
         self::assertResponseStatusCodeSame(422);
+        self::assertSelectorCount(1, '.form-error-message');
         self::assertSame('logo-actuel.png', DomainFactory::find($domain->getId())->getLogo());
     }
 
