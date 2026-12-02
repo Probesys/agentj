@@ -383,6 +383,15 @@ Entities.User.indexEmail: 'Liste des adresses emails'
 Entities.User.indexLocal: 'Liste des administrateurs'
 Entities.User.labels.defaultGroupSetting: 'Paramètre du groupe par défaut'
 Entities.User.labels.domainSetting: 'Paramètre du domaine'
+Entities.redirect_rule.decision.allow: Autoriser
+Entities.redirect_rule.decision.block: Bloquer
+Entities.redirect_rule.decision.label: Décision
+Entities.redirect_rule.decision.warn: Avertir
+Entities.redirect_rule.edit: 'Modifier la règle de redirection'
+Entities.redirect_rule.index: 'Liste des règles de redirection'
+Entities.redirect_rule.label: 'Règle de redirection'
+Entities.redirect_rule.new: 'Nouvelle règle de redirection'
+Entities.redirect_rule.pattern: "Motif d'URL"
 Form.Error: Erreur
 Form.ImportFile: 'Sélectionnez un fichier à importer'
 Generics.actions.addIpAddress: 'Ajouter un serveur'
@@ -531,6 +540,8 @@ Message.Dialogs.confirmDeleteDomainContent: 'Êtes-vous sur de vouloir supprimer
 Message.Dialogs.confirmDeleteGroupContent: 'Êtes-vous sûr de vouloir supprimer ce groupe ?'
 Message.Dialogs.confirmDeleteMsgContent: 'Êtes-vous sur de vouloir supprimer le message ?'
 Message.Dialogs.confirmDeleteMsgtitle: 'Supprimer le message'
+Message.Dialogs.confirmDeleteRedirectRuleContent: 'Êtes-vous sûr de vouloir supprimer cette règle de redirection ?'
+Message.Dialogs.confirmDeleteRedirectRuleTitle: 'Supprimer la règle de redirection'
 Message.Dialogs.confirmDeleteSenderContentB: 'Êtes-vous sur de vouloir annuler le blocage pour cet expéditeur ?'
 Message.Dialogs.confirmDeleteSenderContentW: "Êtes-vous sur de vouloir annuler l'autorisation pour cet expéditeur ?"
 Message.Dialogs.confirmDeleteSenderTitleB: 'Annuler le blocage'
@@ -616,6 +627,7 @@ Navigation.mailboxes.other: 'Autres boîtes mails'
 Navigation.mainSubTitle: 'Solution antispam AgentJ'
 Navigation.policy: Stratégies
 Navigation.poweredBy: 'Propulsé par Agentj'
+Navigation.redirect_rules: 'Règles de redirection'
 Navigation.sourceCode: 'Code source'
 Navigation.spammed: 'Spam détectés'
 Navigation.untreated: 'Non traités'

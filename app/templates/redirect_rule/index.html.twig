@@ -1,0 +1,118 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}
+    {{ 'Entities.redirect_rule.index' | trans }}
+{% endblock %}
+
+{% block body %}
+
+    {% set _title = 'Entities.redirect_rule.index' | trans ~ ' : ' %}
+    {% embed 'common/blockTitleAndButtons.html.twig' %}
+
+        {% block content_button_actions %}
+            <button
+                data-url-modal-content="{{ path('create_redirect_rule') }}"
+                class="btn-open-modal btn btn-success float-right col-sm-12 col-md-4"
+            >
+                <i class="fas fa-plus"></i>&nbsp;{{ 'Entities.redirect_rule.new' | trans }}
+            </button>
+        {% endblock %}
+
+    {% endembed %}
+
+    {% include 'redirect_rule/_batchActionsAndSearch.html.twig' %}
+
+    <div class="table-responsive">
+        <section id="no-more-tables">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>
+                            <input
+                                type="checkbox"
+                                class="cb"
+                                id="checkAll"
+                                data-target-checkall-class="selected-msg"
+                            />
+                            <label class="for-cb check-all" for="checkAll"></label>
+                        </th>
+                        <th>
+                            {{ 'Entities.redirect_rule.pattern' | trans }}
+                        </th>
+						<th>
+                            {{ knp_pagination_sortable(
+                                redirectRules,
+                                'Entities.redirect_rule.decision.label' | trans,
+                                'rr.decision'
+                            ) }}
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for redirectRule in redirectRules %}
+                        <tr>
+                            <td>
+                                <input
+                                    type="checkbox"
+                                    name="id[]"
+                                    value="{{ redirectRule.id }}"
+                                    id="redirect_rule_{{ redirectRule.id }}"
+                                    class="cb selected-msg"
+                                    data-mass-action-group="redirect_rules"
+                                />
+                                <label class="for-cb"></label>
+                            </td>
+                            <td data-test="matching-pattern">
+                                {{ redirectRule.matchingPattern }}
+                            </td>
+                            <td data-test="decision">
+                                {% set decision = 'Entities.redirect_rule.decision.' ~ redirectRule.decision.value %}
+                                {{ decision | trans }}
+                            </td>
+                            <td>
+                                <div class="button-list">
+                                    <button
+                                        type="button"
+                                        data-url-modal-content="{{ path('edit_redirect_rule', {'id': redirectRule.id}) }}"
+                                        class="btn-open-modal btn btn-sm btn-success"
+                                        title="{{ 'Generics.actions.edit' | trans }}"
+                                    >
+                                        <i class="fas fa-edit d-none d-md-block d-lg-none"></i>
+                                        <span class="d-md-none d-lg-block">
+                                            {{ 'Generics.actions.edit' | trans }}
+                                        </span>
+                                    </button>
+                                    <form
+                                        id="{{ 'delete-redirect-rule-' ~ redirectRule.id }}"
+                                        method="post"
+                                        class="d-inline"
+                                        action="{{ path('delete_redirect_rule', {'id': redirectRule.id}) }}"
+                                        data-turbo-confirm="{{ 'Message.Dialogs.confirmDeleteRedirectRuleContent' | trans }}"
+                                    >
+                                        <input type="hidden" name="_token" value="{{ csrf_token('delete-redirect-rule') }}">
+                                        <button
+                                            type="submit"
+                                            class='btn btn-sm btn-danger confirmModal'
+                                            data-dialog-title="{{ 'Message.Dialogs.confirmDeleteRedirectRuleTitle' | trans }}"
+                                            data-dialog-content="{{ 'Message.Dialogs.confirmDeleteRedirectRuleContent' | trans }}"
+                                            title="{{ 'Entities.Group.Actions.deleteRule'| trans }}"
+                                        >
+                                            <i class="fas fa-trash-alt d-xsd-sm-block d-sm-block d-md-block d-lg-none"></i>
+                                            <span class="d-none d-lg-block">
+                                                {{ 'Generics.actions.delete' | trans }}
+                                            </span>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+    </div>
+
+    {% include 'common/_paginationAndPerPageSelector.html.twig' with { 'pagination': redirectRules } %}
+    {% include 'alertsPopup.html.twig' %}
+
+{% endblock %}
