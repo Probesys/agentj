@@ -18,6 +18,9 @@ class ProtectedLink
     /** Length of a base64url-encoded token, without padding. */
     public const TOKEN_LENGTH = 22;
 
+    /** Path of the protected links, before their token (after the base URL). */
+    public const PATH_PREFIX = '/i/';
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
