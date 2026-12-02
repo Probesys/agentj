@@ -39,9 +39,10 @@ export default class extends Controller {
                 return response.json();
             })
             .then(counts => {
+                const formatter = new Intl.NumberFormat(document.documentElement.lang || undefined);
                 Object.entries(counts).forEach(([key, value]) => {
                     const targetName = `${key}Target`;
-                    this[targetName].textContent = value;
+                    this[targetName].textContent = formatter.format(value);
                 });
             })
             .catch(() => {
