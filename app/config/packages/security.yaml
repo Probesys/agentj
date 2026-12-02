@@ -65,6 +65,7 @@ security:
          - { path: ^/domain, roles: ROLE_ADMIN }
          - { path: ^/rules/admin, roles: ROLE_ADMIN }
          - { path: ^/altcha, roles: PUBLIC_ACCESS }
+         - { path: ^/i/, roles: PUBLIC_ACCESS }
          - { path: ^/, roles: ROLE_USER }
 
 when@test:
