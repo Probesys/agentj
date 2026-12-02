@@ -30,13 +30,13 @@ class AltchaService
         $this->pbkdf2 = new Pbkdf2();
     }
 
-    public function buildChallenge(int $cost): Challenge
+    public function buildChallenge(int $cost, int $counterMin, int $counterMax): Challenge
     {
         $challengeOptions = new CreateChallengeOptions(
             algorithm: $this->pbkdf2,
             cost: $cost,
-            counter: random_int(5000, 10000),
-            expiresAt: (new DateTimeImmutable())->modify('+10 minutes'),
+            counter: random_int($counterMin, $counterMax),
+            expiresAt: (new DateTimeImmutable())->modify('+5 minutes'),
         );
 
         return $this->altcha->createChallenge($challengeOptions);

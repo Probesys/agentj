@@ -205,7 +205,7 @@ class HumanAuthenticationControllerTest extends WebTestCase
 
     private function altchaPayload(bool $valid = true): string
     {
-        $challenge = $this->altchaService->buildChallenge(cost: 1);
+        $challenge = $this->altchaService->buildChallenge(cost: 1, counterMin: 1, counterMax: 1);
 
         if ($valid) {
             $solution = $this->altchaService->solveChallenge($challenge);

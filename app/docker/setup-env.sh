@@ -43,7 +43,9 @@ sed -i "s|\$FEATURE_FLAG_DISABLE_SORT_BY_SUBJECT|${FEATURE_FLAG_DISABLE_SORT_BY_
 sed -i "s|\$FEATURE_FLAG_HINT_INDEX|${FEATURE_FLAG_HINT_INDEX:-false}|g" $env_file
 sed -i "s|\$ALTCHA_KEY_SECRET|${ALTCHA_KEY_SECRET:-$(openssl rand -hex 32)}|g" "$env_file"
 sed -i "s|\$ALTCHA_KEY_SIGNATURE|${ALTCHA_KEY_SIGNATURE:-$(openssl rand -hex 32)}|g" "$env_file"
-sed -i "s|\$ALTCHA_COST|${ALTCHA_COST:-5000}|g" $env_file
+sed -i "s|\$ALTCHA_COST|${ALTCHA_COST:-1000}|g" $env_file
+sed -i "s|\$ALTCHA_COUNTER_MIN|${ALTCHA_COUNTER_MIN:-1000}|g" $env_file
+sed -i "s|\$ALTCHA_COUNTER_MAX|${ALTCHA_COUNTER_MAX:-2500}|g" $env_file
 
 if [ "$SF_APP_ENV" != 'prod' ]; then
     env_file_test=/var/www/agentj/.env.test
