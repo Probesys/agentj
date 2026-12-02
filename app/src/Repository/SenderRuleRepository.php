@@ -224,6 +224,143 @@ class SenderRuleRepository extends BaseRepository
         return $wb !== false && !in_array($wb, ['B', 'N', '0', ''], true);
     }
 
+    /**
+     * Return true if the sender is blocked by a rule of the recipient's domain
+     * (e.g. "ban for domain"). Such a ban is an administrator's decision and
+     * must win over the recipient's own rules.
+     */
+    public function isSenderBlockedByDomain(string $senderEmail, Address $recipient): bool
+    {
+        $senderRules = $this->findBySenderEmailAndRecipient($senderEmail, $recipient);
+
+        foreach ($senderRules as $senderRule) {
+            $ruleUserEmail = $senderRule->getUser()?->getEmail() ?? '';
+            if (!str_starts_with($ruleUserEmail, '@')) {
+                continue;
+            }
+
+            // The "@." rule is the domain's default policy, not a ban.
+            $ruleSenderEmail = $senderRule->getSenderRuleAddress()->getEmail();
+            if ($ruleSenderEmail === '@.') {
+                return false;
+            }
+
+            return $senderRule->isWbRuleBlocked();
+        }
+
+        return false;
+    }
+
+    /**
+     * Delete the rules that the users of the domain have for the banned
+     * sender, whatever they are (accept, allow or block).
+     *
+     * Amavis stops at the first rule it finds for a recipient, so accept and
+     * allow rules would otherwise shadow a ban set on the domain, and block
+     * rules are redundant with it. Once they are deleted, amavis goes on to
+     * the domain user and finds the ban.
+     *
+     * When the ban targets a domain ("@example.com", or "@.example.com" for
+     * the subdomains too), the rules for the addresses of that domain are
+     * deleted as well. Group rules are left untouched.
+     */
+    public function deleteDomainUsersRulesCoveredByBan(Domain $domain, RuleAddress $senderRuleAddress): int
+    {
+        $senderRules = $this->findDomainUsersRulesCoveredByBan($domain, $senderRuleAddress);
+
+        if (count($senderRules) === 0) {
+            return 0;
+        }
+
+        $senderRuleAddressIds = array_unique(array_map(
+            fn (SenderRule $senderRule): int => $senderRule->getSenderRuleAddress()->getId(),
+            $senderRules,
+        ));
+        $userIds = array_unique(array_filter(array_map(
+            fn (SenderRule $senderRule): ?int => $senderRule->getUser()?->getId(),
+            $senderRules,
+        )));
+
+        return $this->getEntityManager()->createQuery(<<<SQL
+            DELETE FROM App\Entity\SenderRule sr
+            WHERE sr.senderRuleAddress IN (:senderRuleAddressIds)
+            AND sr.user IN (:userIds)
+            AND sr.group IS NULL
+        SQL)
+            ->setParameter('senderRuleAddressIds', $senderRuleAddressIds)
+            ->setParameter('userIds', $userIds)
+            ->execute();
+    }
+
+    /**
+     * Return the rules of the users of the domain that are covered by a ban
+     * set on the domain for the given sender (see
+     * deleteDomainUsersRulesCoveredByBan()).
+     *
+     * @return SenderRule[]
+     */
+    public function findDomainUsersRulesCoveredByBan(Domain $domain, RuleAddress $senderRuleAddress): array
+    {
+        $bannedEmail = strtolower($senderRuleAddress->getEmail());
+
+        // The "@." rule is the domain's default policy, not a ban.
+        if ($bannedEmail === '@.' || $bannedEmail === '') {
+            return [];
+        }
+
+        $queryBuilder = $this->createQueryBuilder('sr')
+            ->join('sr.user', 'u')
+            ->join('sr.senderRuleAddress', 'ra')
+            ->where('u.domain = :domain')
+            ->andWhere("u.email NOT LIKE '@%'")
+            ->andWhere('sr.group IS NULL')
+            ->setParameter('domain', $domain);
+
+        $addressConditions = ['ra.email = :bannedEmail'];
+        $queryBuilder->setParameter('bannedEmail', $bannedEmail);
+
+        if (str_starts_with($bannedEmail, '@.')) {
+            // "@.example.com": example.com and all its subdomains
+            $bannedDomain = $this->escapeLike(substr($bannedEmail, 2));
+            $addressConditions[] = 'ra.email LIKE :bannedDomainAddresses';
+            $addressConditions[] = 'ra.email LIKE :bannedSubdomains';
+            $queryBuilder->setParameter('bannedDomainAddresses', '%@' . $bannedDomain);
+            $queryBuilder->setParameter('bannedSubdomains', '%.' . $bannedDomain);
+        } elseif (str_starts_with($bannedEmail, '@')) {
+            // "@example.com": example.com only
+            $bannedDomain = $this->escapeLike(substr($bannedEmail, 1));
+            $addressConditions[] = 'ra.email LIKE :bannedDomainAddresses';
+            $queryBuilder->setParameter('bannedDomainAddresses', '%@' . $bannedDomain);
+        }
+
+        $queryBuilder->andWhere($queryBuilder->expr()->orX(...$addressConditions));
+
+        return $queryBuilder->getQuery()->getResult();
+    }
+
+    /**
+     * Return the bans set on the domains (i.e. the "block" rules of the
+     * domain users), the default policy rules excepted.
+     *
+     * @return SenderRule[]
+     */
+    public function findDomainBans(): array
+    {
+        return $this->createQueryBuilder('sr')
+            ->join('sr.user', 'u')
+            ->join('sr.senderRuleAddress', 'ra')
+            ->where("u.email LIKE '@%'")
+            ->andWhere("sr.wb = 'B'")
+            ->andWhere("ra.email != '@.'")
+            ->getQuery()
+            ->getResult();
+    }
+
+    private function escapeLike(string $value): string
+    {
+        return addcslashes($value, '%_\\');
+    }
+
     public function isSenderInRecipientList(string $senderEmail, Address $recipient): bool
     {
         $senderRules = $this->findBySenderEmailAndRecipient($senderEmail, $recipient);

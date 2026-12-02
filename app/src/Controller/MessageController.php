@@ -366,12 +366,22 @@ class MessageController extends AbstractController
             /** @var User $user */
             $user = $this->getUser();
             $allowedDomains = $this->domainRepository->findAllowedForUser($user);
+            $someSendersBlockedByDomain = false;
 
             foreach ($request->request->all('id') as $obj) {
                 list($message, $messageRecipient) = $this->fetchMessageFromBatchId($obj);
                 $mailId = $message->getMailId();
 
                 $this->checkMailAccess($messageRecipient);
+
+                if (
+                    in_array($action, ['authorized', 'restore']) &&
+                    $this->messageService->isSenderBlockedByDomain($messageRecipient)
+                ) {
+                    $someSendersBlockedByDomain = true;
+                    $this->messageService->logBlockedByDomain($messageRecipient, "{$action} batch");
+                    continue;
+                }
 
                 switch ($action) {
                     case 'authorized':
@@ -393,7 +403,7 @@ class MessageController extends AbstractController
                         $logService->addLogForRecipient(LogAction::DeleteBatch, $messageRecipient);
                         break;
                     case 'restore':
-                        $this->messageService->dispatchRelease($messageRecipient);
+                        $this->messageService->restore($messageRecipient);
                         $logService->addLogForRecipient(LogAction::RestoreBatch, $messageRecipient);
                         break;
                     case 'mark as spam':
@@ -409,6 +419,10 @@ class MessageController extends AbstractController
                         $logService->addLogForRecipient(LogAction::MarkedAsHamBatch, $messageRecipient);
                         break;
                 }
+            }
+
+            if ($someSendersBlockedByDomain) {
+                $this->addFlash('danger', $this->translator->trans('Message.Flash.senderBlockedByDomain'));
             }
         }
 
@@ -427,6 +441,12 @@ class MessageController extends AbstractController
         }
 
         $this->checkMailAccess($messageRecipient);
+
+        if ($this->messageService->isSenderBlockedByDomain($messageRecipient)) {
+            $this->messageService->logBlockedByDomain($messageRecipient, 'authorized');
+            $this->addFlash('danger', $this->translator->trans('Message.Flash.senderBlockedByDomain'));
+            return new RedirectResponse($this->referrer->get());
+        }
 
         $result = $this->messageService->authorizeSenderForRecipient(
             $messageRecipient,
@@ -503,7 +523,12 @@ class MessageController extends AbstractController
 
         $this->checkMailAccess($messageRecipient);
 
-        $this->messageService->dispatchRelease($messageRecipient);
+        if (!$this->messageService->restore($messageRecipient)) {
+            $this->messageService->logBlockedByDomain($messageRecipient, 'restore');
+            $this->addFlash('danger', $this->translator->trans('Message.Flash.senderBlockedByDomain'));
+            return new RedirectResponse($this->referrer->get());
+        }
+
         $this->addFlash('success', $this->translator->trans('Message.Flash.messagePendingRelease'));
         $logService->addLogForRecipient(LogAction::Restore, $messageRecipient);
 

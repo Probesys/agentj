@@ -307,6 +307,7 @@ class DomainController extends AbstractController
         Domain $domain,
         Request $request,
         RuleAddressRepository $ruleAddressRepository,
+        SenderRuleRepository $senderRuleRepository,
     ): Response {
         $user = $this->em->getRepository(User::class)->findOneBy(['email' => '@' . $domain->getDomain()]);
         $formBuilder = $this->createFormBuilder(null, [
@@ -342,6 +343,11 @@ class DomainController extends AbstractController
 
             $this->em->persist($senderRule);
             $this->em->flush();
+
+            if ($senderRule->isWbRuleBlocked()) {
+                $senderRuleRepository->deleteDomainUsersRulesCoveredByBan($domain, $ruleAddress);
+            }
+
             $this->addFlash('success', $this->translator->trans('Message.Flash.newRuleCreated'));
             return $this->redirectToRoute('domain_sender_rules_index', ['id' => $domain->getId()]);
         }

@@ -110,6 +110,17 @@ class SenderRuleService
         } finally {
             fclose($handle);
         }
+
+        // A domain ban must win over the users' own authorizations for the
+        // same sender (see #692), so delete their rules for it.
+        if ($rule === 'block') {
+            foreach (array_keys($importedAddresses) as $importedAddress) {
+                $this->senderRuleRepository->deleteDomainUsersRulesCoveredByBan(
+                    $domain,
+                    $this->ruleAddressRepository->findOneOrCreateByEmail((string) $importedAddress),
+                );
+            }
+        }
     }
 
     /**

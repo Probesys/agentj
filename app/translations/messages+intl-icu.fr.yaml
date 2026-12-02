@@ -173,6 +173,7 @@ Entities.Log.actions.MarkedAsHamBatch: 'Message marqué comme acceptable (par lo
 Entities.Log.actions.MarkedAsSpam: 'Message marqué comme spam'
 Entities.Log.actions.MarkedAsSpamBatch: 'Message marqué comme spam (par lot)'
 Entities.Log.actions.MessageContentDisplayed: 'Contenu du message affiché'
+Entities.Log.actions.RefusedSenderBlockedByDomain: 'Action refusée (expéditeur banni pour le domaine)'
 Entities.Log.actions.Restore: 'Message récupéré'
 Entities.Log.actions.RestoreBatch: 'Message récupéré (par lot)'
 Entities.Log.actions.UnsubscribeList: 'Désinscription de la liste demandée'
@@ -571,6 +572,7 @@ Message.Flash.ruleUpdated: 'Règle modifiée !'
 Message.Flash.saved: 'Les changements ont été enregistrés.'
 Message.Flash.senderAuthorized: "L'adresse est désormais autorisée"
 Message.Flash.senderBanned: "L'adresse est désormais bannie"
+Message.Flash.senderBlockedByDomain: 'Cet expéditeur a été banni pour tout le domaine par un administrateur : ses messages ne peuvent pas être délivrés.'
 Message.Flash.unsubscribeImpossible: 'Vous ne pouvez pas vous désabonner de cette liste.'
 Message.Flash.unsubscribeInitiated: 'Terminez le désabonnement sur le site de la liste ou dans votre client mail.'
 Message.Flash.unsubscribePending: 'Votre demande de désabonnement est en cours d’envoi à la liste.'
@@ -629,6 +631,7 @@ Portal.Messages.authorized.backToMessages: 'Voir mes mails autorisés'
 Portal.Messages.authorized.senderAuthorized: 'L’adresse est désormais autorisée.'
 Portal.Messages.banned.backToMessages: 'Voir mes mails bannis'
 Portal.Messages.banned.senderBanned: "L'adresse est désormais bannie."
+Portal.Messages.blockedByDomain.senderBlockedByDomain: 'Cet expéditeur a été banni pour tout le domaine par un administrateur : ses messages ne peuvent pas être délivrés. Contactez votre administrateur si vous pensez qu’il s’agit d’une erreur.'
 Portal.Messages.confirm: Confirmer
 Portal.Messages.confirmAuthorize: 'Vous êtes sur le point d’autoriser l’expéditeur {from}.'
 Portal.Messages.confirmBan: 'Vous êtes sur le point de bannir l’expéditeur {from}.'

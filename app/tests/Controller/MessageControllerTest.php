@@ -2660,4 +2660,195 @@ class MessageControllerTest extends WebTestCase
         self::assertSame($expectedDetails, $log->getDetails());
         self::assertNotNull($log->getCreated());
     }
+
+    public function testCannotAuthorizeSenderBannedForDomain(): void
+    {
+        $domain = DomainFactory::createOne();
+        $recipient = UserFactory::new()->user($domain)->create();
+        $sender = UserFactory::new()->user($domain)->create();
+        $this->client->loginUser($recipient);
+        [$addrS, $addrR] = $this->setupAddresses($sender, $recipient);
+        $message = $this->setupMail($addrS, [$addrR], status: MessageStatus::UNTREATED);
+        $this->banSenderForDomain($sender->getEmail(), $domain->getDomain());
+        $initialSenderRuleCount = SenderRuleFactory::count();
+        $messageRecipient = $message->getMessageRecipients()->first();
+        self::assertNotFalse($messageRecipient);
+
+        $url = '/message/0/' . $message->getMailId() . '/' . $messageRecipient->getRseqnum() . '/authorized';
+        $this->client->request(Request::METHOD_POST, $url, [
+            '_token' => $this->generateCsrfToken($this->client, 'message_authorize'),
+        ]);
+
+        self::assertResponseRedirects('/');
+        self::assertSame($initialSenderRuleCount, SenderRuleFactory::count());
+        self::assertSame(MessageStatus::UNTREATED, $message->getStatus());
+        self::assertSame(MessageStatus::UNTREATED, $messageRecipient->getStatus());
+        self::assertNull($messageRecipient->getAmavisReleaseStartedAt());
+        $this->assertRefusalLogged('authorized', $message->getMailId());
+    }
+
+    public function testCannotRestoreMessageFromSenderBannedForDomain(): void
+    {
+        $domain = DomainFactory::createOne();
+        $recipient = UserFactory::new()->user($domain)->create();
+        $sender = UserFactory::new()->user($domain)->create();
+        $this->client->loginUser($recipient);
+        [$addrS, $addrR] = $this->setupAddresses($sender, $recipient);
+        $message = $this->setupMail($addrS, [$addrR], status: MessageStatus::BANNED);
+        $this->banSenderForDomain($sender->getEmail(), $domain->getDomain());
+        $messageRecipient = $message->getMessageRecipients()->first();
+        self::assertNotFalse($messageRecipient);
+
+        $url = '/message/0/' . $message->getMailId() . '/' . $messageRecipient->getRseqnum() . '/restore';
+        $this->client->request(Request::METHOD_POST, $url, [
+            '_token' => $this->generateCsrfToken($this->client, 'message_restore'),
+        ]);
+
+        self::assertResponseRedirects('/');
+        self::assertSame(MessageStatus::BANNED, $messageRecipient->getStatus());
+        self::assertNull($messageRecipient->getAmavisReleaseStartedAt());
+        $this->assertRefusalLogged('restore', $message->getMailId());
+    }
+
+    public function testCannotBatchRestoreMessageFromSenderBannedForParentDomain(): void
+    {
+        $domain = DomainFactory::createOne();
+        $recipient = UserFactory::new()->user($domain)->create();
+        $sender = UserFactory::new()->user($domain)->create();
+        $this->client->loginUser($recipient);
+        [$addrS, $addrR] = $this->setupAddresses($sender, $recipient);
+        $message = $this->setupMail($addrS, [$addrR], status: MessageStatus::UNTREATED);
+        // A "@.domain.tld" rule matches the domain and all its subdomains.
+        $senderDomain = explode('@', strtolower($sender->getEmail()))[1];
+        $this->banSenderForDomain('@.' . $senderDomain, $domain->getDomain());
+        $messageRecipient = $message->getMessageRecipients()->first();
+        self::assertNotFalse($messageRecipient);
+
+        $this->client->request(Request::METHOD_POST, '/message/batch/restore', [
+            'id' => [
+                json_encode([0, $message->getMailId(), $addrR->getId()], JSON_THROW_ON_ERROR),
+            ],
+            '_token' => $this->generateCsrfToken($this->client, 'batch'),
+        ]);
+
+        self::assertResponseRedirects();
+        self::assertSame(MessageStatus::UNTREATED, $messageRecipient->getStatus());
+        self::assertNull($messageRecipient->getAmavisReleaseStartedAt());
+        $this->assertRefusalLogged('restore batch', $message->getMailId());
+    }
+
+    public function testBanForDomainDeletesUsersRules(): void
+    {
+        $domain = DomainFactory::createOne();
+        $recipient = UserFactory::new()->user($domain)->create();
+        $otherUser = UserFactory::new()->user($domain)->create();
+        $sender = UserFactory::new()->user($domain)->create();
+        $admin = UserFactory::new()->admin([$domain])->create();
+        $this->client->loginUser($admin);
+        [$addrS, $addrR] = $this->setupAddresses($sender, $recipient);
+        $message = $this->setupMail($addrS, [$addrR], status: MessageStatus::UNTREATED);
+        $senderRuleAddress = RuleAddressFactory::createOne([
+            'email' => strtolower($sender->getEmail()),
+            'priority' => 7,
+        ]);
+        // E.g. created by the human authentication (captcha).
+        SenderRuleFactory::createOne([
+            'user' => $recipient,
+            'senderRuleAddress' => $senderRuleAddress,
+            'wb' => 'accept',
+            'type' => SenderRule::TYPE_AUTHENTICATION,
+            'priority' => SenderRule::PRIORITY_USER,
+        ]);
+        SenderRuleFactory::createOne([
+            'user' => $otherUser,
+            'senderRuleAddress' => $senderRuleAddress,
+            'wb' => 'allow',
+            'type' => SenderRule::TYPE_USER,
+            'priority' => SenderRule::PRIORITY_USER,
+        ]);
+
+        $messageRecipient = $message->getMessageRecipients()->first();
+        self::assertNotFalse($messageRecipient);
+
+        $url = '/message/0/' . $message->getMailId() . '/' . $messageRecipient->getRseqnum() . '/bannedDomain';
+        $this->client->request(Request::METHOD_POST, $url, [
+            '_token' => $this->generateCsrfToken($this->client, 'message_ban_domain'),
+        ]);
+
+        self::assertResponseRedirects('/');
+        self::assertFalse($this->fetchSenderRuleWb($recipient->getId(), $senderRuleAddress->getId()));
+        self::assertFalse($this->fetchSenderRuleWb($otherUser->getId(), $senderRuleAddress->getId()));
+    }
+
+    public function testNewDomainBanOnDomainDeletesUsersRulesForItsAddresses(): void
+    {
+        $domain = DomainFactory::createOne();
+        $recipient = UserFactory::new()->user($domain)->create();
+        $admin = UserFactory::new()->admin([$domain])->create();
+        $this->client->loginUser($admin);
+        $bannedAddress = RuleAddressFactory::createOne(['email' => 'scam@mail.banned.example', 'priority' => 7]);
+        $otherAddress = RuleAddressFactory::createOne(['email' => 'friend@notbanned.example', 'priority' => 7]);
+        SenderRuleFactory::createOne([
+            'user' => $recipient,
+            'senderRuleAddress' => $bannedAddress,
+            'wb' => 'accept',
+            'type' => SenderRule::TYPE_AUTHENTICATION,
+            'priority' => SenderRule::PRIORITY_USER,
+        ]);
+        SenderRuleFactory::createOne([
+            'user' => $recipient,
+            'senderRuleAddress' => $otherAddress,
+            'wb' => 'accept',
+            'type' => SenderRule::TYPE_AUTHENTICATION,
+            'priority' => SenderRule::PRIORITY_USER,
+        ]);
+
+        $crawler = $this->client->request(Request::METHOD_GET, '/domain/' . $domain->getId() . '/rules/new');
+        $form = $crawler->filter('form')->form([
+            'form[email]' => '@.banned.example',
+            'form[wbRule]' => 'block',
+        ]);
+        $this->client->submit($form);
+
+        self::assertResponseRedirects();
+        self::assertFalse($this->fetchSenderRuleWb($recipient->getId(), $bannedAddress->getId()));
+        self::assertSame(' ', $this->fetchSenderRuleWb($recipient->getId(), $otherAddress->getId()));
+    }
+
+    private function fetchSenderRuleWb(?int $userId, int $senderRuleAddressId): string|false
+    {
+        /** @var \Doctrine\DBAL\Connection $connection */
+        $connection = static::getContainer()->get('doctrine.dbal.default_connection');
+
+        return $connection->fetchOne(
+            'SELECT wb FROM wblist WHERE rid = ? AND sid = ?',
+            [$userId, $senderRuleAddressId],
+        );
+    }
+
+    private function assertRefusalLogged(string $action, string $mailId): void
+    {
+        $logs = LogFactory::findBy([
+            'action' => LogAction::RefusedSenderBlockedByDomain->value,
+            'mailId' => $mailId,
+        ]);
+        self::assertCount(1, $logs);
+        self::assertStringStartsWith("action: {$action}, ", $logs[0]->getDetails());
+    }
+
+    private function banSenderForDomain(string $senderEmail, string $domainName): void
+    {
+        $domainUser = UserFactory::findBy(['email' => '@' . $domainName])[0];
+        $senderRuleAddress = RuleAddressFactory::createOne([
+            'email' => strtolower($senderEmail),
+            'priority' => str_starts_with($senderEmail, '@') ? 5 : 7,
+        ]);
+        SenderRuleFactory::createOne([
+            'user' => $domainUser,
+            'senderRuleAddress' => $senderRuleAddress,
+            'wb' => 'block',
+            'type' => SenderRule::TYPE_ADMIN,
+            'priority' => SenderRule::PRIORITY_USER,
+        ]);
+    }
 }

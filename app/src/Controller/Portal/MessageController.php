@@ -72,6 +72,11 @@ class MessageController extends AbstractController
         $this->checkMailAccess($user, $messageRecipient);
 
         if ($request->isMethod(Request::METHOD_POST)) {
+            if ($this->messageService->isSenderBlockedByDomain($messageRecipient)) {
+                $this->messageService->logBlockedByDomain($messageRecipient, 'portal authorized');
+                return $this->render('portal/messages/blocked_by_domain.html.twig');
+            }
+
             $result = $this->messageService->authorizeSenderForRecipient(
                 $messageRecipient,
                 Entity\SenderRule::TYPE_USER,
@@ -207,7 +212,11 @@ class MessageController extends AbstractController
         $this->checkMailAccess($user, $messageRecipient);
 
         if ($request->isMethod(Request::METHOD_POST)) {
-            $this->messageService->restore($messageRecipient);
+            if (!$this->messageService->restore($messageRecipient)) {
+                $this->messageService->logBlockedByDomain($messageRecipient, 'portal restore');
+                return $this->render('portal/messages/blocked_by_domain.html.twig');
+            }
+
             $this->logService->addLogForRecipient(LogAction::Restore, $messageRecipient);
 
             return $this->render('portal/messages/restore.html.twig');

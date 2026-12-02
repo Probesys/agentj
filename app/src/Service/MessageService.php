@@ -9,6 +9,7 @@ use App\Entity\MessageRecipient;
 use App\Entity\SenderRule;
 use App\Entity\User;
 use App\Message\AmavisRelease;
+use App\Model\LogAction;
 use App\Repository\MessageRecipientRepository;
 use App\Repository\MessageRepository;
 use App\Repository\RuleAddressRepository;
@@ -28,6 +29,7 @@ class MessageService
         private SenderRuleRepository $senderRuleRepository,
         private CryptEncryptService $cryptEncryptService,
         private SpamassassinService $spamassassinService,
+        private LogService $logService,
     ) {
     }
 
@@ -42,6 +44,10 @@ class MessageService
         $senderEmail = $message->getSenderEmail();
 
         if (!$senderEmail) {
+            return false;
+        }
+
+        if ($this->isSenderBlockedByDomain($messageRecipient)) {
             return false;
         }
 
@@ -219,6 +225,8 @@ class MessageService
             priority: SenderRule::PRIORITY_DOMAIN,
         );
 
+        $this->senderRuleRepository->deleteDomainUsersRulesCoveredByBan($domainUser->getDomain(), $senderRuleAddress);
+
         $messageRecipientsToBan = $this->messageRecipientRepository->findSentToDomainByEmail(
             $domainUser->getDomain(),
             $message->getFromAddr(),
@@ -278,9 +286,56 @@ class MessageService
         ));
     }
 
-    public function restore(MessageRecipient $messageRecipient): void
+    /**
+     * Return false (and do nothing) if the sender is banned for the
+     * recipient's domain.
+     */
+    public function restore(MessageRecipient $messageRecipient): bool
     {
+        if ($this->isSenderBlockedByDomain($messageRecipient)) {
+            return false;
+        }
+
         $this->dispatchRelease($messageRecipient, MessageStatus::RESTORED);
+
+        return true;
+    }
+
+    /**
+     * Return true if the message's sender is banned for the recipient's
+     * domain. Users can then neither authorize the sender nor restore its
+     * messages: the ban must be lifted first by an administrator.
+     */
+    public function isSenderBlockedByDomain(MessageRecipient $messageRecipient): bool
+    {
+        $senderEmail = $messageRecipient->getMessage()->getSenderEmail();
+
+        if (!$senderEmail) {
+            return false;
+        }
+
+        return $this->senderRuleRepository->isSenderBlockedByDomain(
+            $senderEmail,
+            $messageRecipient->getAddress(),
+        );
+    }
+
+    /**
+     * Log that an action on the message was refused because its sender is
+     * banned for the recipient's domain.
+     */
+    public function logBlockedByDomain(MessageRecipient $messageRecipient, string $action): void
+    {
+        $this->logService->addLogForRecipient(
+            LogAction::RefusedSenderBlockedByDomain,
+            $messageRecipient,
+            sprintf(
+                'action: %s, sender: %s, recipient: %s',
+                $action,
+                $messageRecipient->getMessage()->getSenderEmail() ?? '',
+                $messageRecipient->getAddress()->getEmail(),
+            ),
+        );
     }
 
     /**
