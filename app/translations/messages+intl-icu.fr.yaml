@@ -383,7 +383,7 @@ Entities.User.indexEmail: 'Liste des adresses emails'
 Entities.User.indexLocal: 'Liste des administrateurs'
 Entities.User.labels.defaultGroupSetting: 'Paramètre du groupe par défaut'
 Entities.User.labels.domainSetting: 'Paramètre du domaine'
-Entities.redirect_rule.creation_date: Date de création
+Entities.redirect_rule.creation_date: 'Date de création'
 Entities.redirect_rule.decision.allow: Autoriser
 Entities.redirect_rule.decision.block: Bloquer
 Entities.redirect_rule.decision.label: Décision
@@ -673,3 +673,8 @@ Search.SizeMin: 'Taille minimum'
 Search.StartDate: 'Date de début'
 Search.Subject: Objet
 Search.Title: 'Recherche avancée'
+UrlRewritting.redirect.block.content: "Vous avez essayé d'accéder à une destination qui a été bloquée."
+UrlRewritting.redirect.block.title: 'Destination bloquée'
+UrlRewritting.redirect.confirm: Accéder
+UrlRewritting.redirect.warn.content: 'Vous vous appretez à accéder à une destination protégée.<br />Êtes-vous sûr de vouloir ouvrir ce lien ?'
+UrlRewritting.redirect.warn.title: 'Destination protégée'

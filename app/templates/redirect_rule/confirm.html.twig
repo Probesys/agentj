@@ -1,0 +1,42 @@
+{% extends 'base.new.html.twig' %}
+
+{% if decision == 'warn' %}
+    {% set title = 'UrlRewritting.redirect.warn.title' | trans %}
+    {% set content = 'UrlRewritting.redirect.warn.content' | trans %}
+{% elseif decision == 'block' %}
+    {% set title = 'UrlRewritting.redirect.block.title' | trans %}
+    {% set content = 'UrlRewritting.redirect.block.content' | trans %}
+{% endif %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block body %}
+    <div class="wrapper wrapper--small wrapper--center wrapper--vertical-center">
+        <div class="panel panel--rounded panel--shadow text--center">
+            <div>
+                <img src="{{ asset('img/agent-j-logo-desktop.svg') }}" alt="AgentJ">
+            </div>
+
+            <div class="flow flow--small">
+                <div class="text--big text--bold">
+                    {{ title }}
+                </div>
+
+                <div data-test="content">
+                    {{ content | raw }}
+                </div>
+            </div>
+
+            {% if decision == 'warn' %}
+                <a
+                    href={{ destination }}
+                    class="button button--primary"
+                    data-test="confirm-button"
+                    style="margin-top: 1em;"
+                >
+                    {{ 'UrlRewritting.redirect.confirm' | trans }}
+                </a>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}

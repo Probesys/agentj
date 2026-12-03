@@ -383,7 +383,7 @@ Entities.User.indexEmail: 'List of email addresses'
 Entities.User.indexLocal: 'List of administrators'
 Entities.User.labels.defaultGroupSetting: 'Default group setting'
 Entities.User.labels.domainSetting: 'Domain setting'
-Entities.redirect_rule.creation_date: Creation date
+Entities.redirect_rule.creation_date: 'Creation date'
 Entities.redirect_rule.decision.allow: Allow
 Entities.redirect_rule.decision.block: Block
 Entities.redirect_rule.decision.label: Decision
@@ -673,3 +673,8 @@ Search.SizeMin: 'Minimum size'
 Search.StartDate: 'Start date'
 Search.Subject: Subject
 Search.Title: 'Advanced search'
+UrlRewritting.redirect.block.content: 'You tried to access a destination that has been blocked.'
+UrlRewritting.redirect.block.title: 'Blocked destination'
+UrlRewritting.redirect.confirm: Access
+UrlRewritting.redirect.warn.content: 'You are about to access a protected destination.<br />Are you sure you want to open this link?'
+UrlRewritting.redirect.warn.title: 'Protected destination'
