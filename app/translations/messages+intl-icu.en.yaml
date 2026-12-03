@@ -383,15 +383,15 @@ Entities.User.indexEmail: 'List of email addresses'
 Entities.User.indexLocal: 'List of administrators'
 Entities.User.labels.defaultGroupSetting: 'Default group setting'
 Entities.User.labels.domainSetting: 'Domain setting'
-Entities.redirect_rule.decision.allow: Allow
-Entities.redirect_rule.decision.block: Block
-Entities.redirect_rule.decision.label: Decision
-Entities.redirect_rule.decision.warn: Warn
-Entities.redirect_rule.edit: 'Edit redirect rule'
-Entities.redirect_rule.index: 'List of redirect rules'
-Entities.redirect_rule.label: 'Redirect rule'
-Entities.redirect_rule.new: 'New redirect rule'
-Entities.redirect_rule.pattern: 'Matching pattern'
+Entities.RedirectRule.decision.allow: Allow
+Entities.RedirectRule.decision.block: Block
+Entities.RedirectRule.decision.label: Decision
+Entities.RedirectRule.decision.warn: Warn
+Entities.RedirectRule.edit: 'Edit redirect rule'
+Entities.RedirectRule.index: 'List of redirect rules'
+Entities.RedirectRule.label: 'Redirect rule'
+Entities.RedirectRule.new: 'New redirect rule'
+Entities.RedirectRule.pattern: 'Matching pattern'
 Form.Error: Error
 Form.ImportFile: 'Select a file to import'
 Generics.actions.addIpAddress: 'Add a server'

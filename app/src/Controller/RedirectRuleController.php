@@ -64,9 +64,9 @@ final class RedirectRuleController extends AbstractController
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $data = $form->getData();
+            $redirectRule = $form->getData();
 
-            $this->entityManager->persist($data);
+            $this->entityManager->persist($redirectRule);
             $this->entityManager->flush();
             $this->addFlash('success', new TranslatableMessage('Message.Flash.newRuleCreated'));
 
@@ -74,7 +74,7 @@ final class RedirectRuleController extends AbstractController
         }
 
         return $this->render('redirect_rule/new.html.twig', [
-            'form' => $form->createView(),
+            'form' => $form,
         ]);
     }
 
@@ -98,8 +98,8 @@ final class RedirectRuleController extends AbstractController
         }
 
         return $this->render('redirect_rule/edit.html.twig', [
-            'form' => $form->createView(),
-            'rule',
+            'form' => $form,
+            'rule' => $redirectRule,
         ]);
     }
 

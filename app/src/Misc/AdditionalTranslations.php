@@ -32,9 +32,9 @@ new TranslatableMessage('Entities.Message.unsubscribeMethods.https');
 new TranslatableMessage('Entities.Message.unsubscribeMethods.mailto');
 new TranslatableMessage('Entities.Message.unsubscribeMethods.one-click');
 
-new TranslatableMessage('Entities.redirect_rule.decision.allow');
-new TranslatableMessage('Entities.redirect_rule.decision.warn');
-new TranslatableMessage('Entities.redirect_rule.decision.block');
+new TranslatableMessage('Entities.RedirectRule.decision.allow');
+new TranslatableMessage('Entities.RedirectRule.decision.warn');
+new TranslatableMessage('Entities.RedirectRule.decision.block');
 
 new TranslatableMessage('Entities.SenderRule.rules.accept');
 new TranslatableMessage('Entities.SenderRule.rules.allow');

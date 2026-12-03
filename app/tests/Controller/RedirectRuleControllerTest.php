@@ -79,7 +79,7 @@ class RedirectRuleControllerTest extends WebTestCase
                 'redirect_rule' => [
                     '_token' => $this->generateCsrfToken($this->client, 'create-redirect-rule'),
                     'matchingPattern' => 'www.domain.org/test/*',
-                    'decision' => '0',
+                    'decision' => RedirectDecision::ALLOW->value,
                 ],
             ]);
 
@@ -99,7 +99,7 @@ class RedirectRuleControllerTest extends WebTestCase
             'redirect_rule' => [
                 '_token' => $this->generateCsrfToken($this->client, 'create-redirect-rule'),
                 'matchingPattern' => 'www.domain.org/test/*',
-                'decision' => '0',
+                'decision' => RedirectDecision::ALLOW->value,
             ],
         ]);
 
@@ -126,7 +126,7 @@ class RedirectRuleControllerTest extends WebTestCase
                 'redirect_rule' => [
                     '_token' => $this->generateCsrfToken($this->client, 'edit-redirect-rule'),
                     'matchingPattern' => '/other',
-                    'decision' => 2,
+                    'decision' => RedirectDecision::BLOCK->value,
                 ]
             ]);
 
@@ -152,7 +152,7 @@ class RedirectRuleControllerTest extends WebTestCase
             'redirect_rule' => [
                 '_token' => $this->generateCsrfToken($this->client, 'edit-redirect-rule'),
                 'matchingPattern' => '/other',
-                'decision' => 1,
+                'decision' => RedirectDecision::WARN->value,
             ],
         ]);
 

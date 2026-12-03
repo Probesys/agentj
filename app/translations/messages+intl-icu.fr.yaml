@@ -383,15 +383,15 @@ Entities.User.indexEmail: 'Liste des adresses emails'
 Entities.User.indexLocal: 'Liste des administrateurs'
 Entities.User.labels.defaultGroupSetting: 'Paramètre du groupe par défaut'
 Entities.User.labels.domainSetting: 'Paramètre du domaine'
-Entities.redirect_rule.decision.allow: Autoriser
-Entities.redirect_rule.decision.block: Bloquer
-Entities.redirect_rule.decision.label: Décision
-Entities.redirect_rule.decision.warn: Avertir
-Entities.redirect_rule.edit: 'Modifier la règle de redirection'
-Entities.redirect_rule.index: 'Liste des règles de redirection'
-Entities.redirect_rule.label: 'Règle de redirection'
-Entities.redirect_rule.new: 'Nouvelle règle de redirection'
-Entities.redirect_rule.pattern: "Motif d'URL"
+Entities.RedirectRule.decision.allow: Autoriser
+Entities.RedirectRule.decision.block: Bloquer
+Entities.RedirectRule.decision.label: Décision
+Entities.RedirectRule.decision.warn: Avertir
+Entities.RedirectRule.edit: 'Modifier la règle de redirection'
+Entities.RedirectRule.index: 'Liste des règles de redirection'
+Entities.RedirectRule.label: 'Règle de redirection'
+Entities.RedirectRule.new: 'Nouvelle règle de redirection'
+Entities.RedirectRule.pattern: "Motif d'URL"
 Form.Error: Erreur
 Form.ImportFile: 'Sélectionnez un fichier à importer'
 Generics.actions.addIpAddress: 'Ajouter un serveur'

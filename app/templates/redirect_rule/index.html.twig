@@ -1,12 +1,12 @@
 {% extends 'base.html.twig' %}
 
 {% block title %}
-    {{ 'Entities.redirect_rule.index' | trans }}
+    {{ 'Entities.RedirectRule.index' | trans }}
 {% endblock %}
 
 {% block body %}
 
-    {% set _title = 'Entities.redirect_rule.index' | trans ~ ' : ' %}
+    {% set _title = 'Entities.RedirectRule.index' | trans ~ ' : ' %}
     {% embed 'common/blockTitleAndButtons.html.twig' %}
 
         {% block content_button_actions %}
@@ -14,7 +14,7 @@
                 data-url-modal-content="{{ path('create_redirect_rule') }}"
                 class="btn-open-modal btn btn-success float-right col-sm-12 col-md-4"
             >
-                <i class="fas fa-plus"></i>&nbsp;{{ 'Entities.redirect_rule.new' | trans }}
+                <i class="fas fa-plus"></i>&nbsp;{{ 'Entities.RedirectRule.new' | trans }}
             </button>
         {% endblock %}
 
@@ -37,12 +37,12 @@
                             <label class="for-cb check-all" for="checkAll"></label>
                         </th>
                         <th>
-                            {{ 'Entities.redirect_rule.pattern' | trans }}
+                            {{ 'Entities.RedirectRule.pattern' | trans }}
                         </th>
 						<th>
                             {{ knp_pagination_sortable(
                                 redirectRules,
-                                'Entities.redirect_rule.decision.label' | trans,
+                                'Entities.RedirectRule.decision.label' | trans,
                                 'rr.decision'
                             ) }}
                         </th>
@@ -66,7 +66,7 @@
                                 {{ redirectRule.matchingPattern }}
                             </td>
                             <td data-test="decision">
-                                {% set decision = 'Entities.redirect_rule.decision.' ~ redirectRule.decision.value %}
+                                {% set decision = 'Entities.RedirectRule.decision.' ~ redirectRule.decision.value %}
                                 {{ decision | trans }}
                             </td>
                             <td>
