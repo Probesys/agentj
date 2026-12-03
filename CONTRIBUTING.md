@@ -23,8 +23,7 @@ So make sure we will accept it before you start coding!
 If you find a bug, we would really appreciate it if you reported it to us.
 Please open [an issue on GitHub](https://github.com/Probesys/agentj/issues) (select the “Bug report” template).
 
-If the bug has a security impact, please don’t open a public issue: report it through [our contact page](https://probesys.coop/contact) instead.
-If applicable, please include in your report which AI tool was used (such security issues are pretty much _not_ secret).
+If the bug has a security impact, please refer to [the specific security policy](/SECURITY.md).
 
 ## Fix a bug
 
