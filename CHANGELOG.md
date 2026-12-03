@@ -14,6 +14,7 @@
 
 - Split the changelog ([#756](https://github.com/Probesys/agentj/pull/756))
 - Update the pull request template ([#756](https://github.com/Probesys/agentj/pull/756))
+- Provide a CONTRIBUTING file ([#756](https://github.com/Probesys/agentj/pull/756))
 
 ### Developers
 
