@@ -1,6 +1,6 @@
 ## Related issue(s)
-<!-- Copy-paste the URL to the related issue(s) if any ("N/A" if not applicable).
-  -->
+<!-- Copy-paste the URL to the related issue(s) if any. Describe the issue
+  -- otherwise. -->
 
 ## How to test manually
 <!-- List actions (step by step) of what have to be done in order to test your
@@ -15,8 +15,10 @@
   -->
 
 - [ ] Code is manually tested
+- [ ] Migrations can be executed quickly on large databases
 - [ ] Interface works on both mobiles and big screens
 - [ ] Interface works on both Firefox and Chrome
 - [ ] Tests are up to date
 - [ ] Documentation is up to date
+- [ ] Changelog is up to date
 - [ ] Pull request has been reviewed and approved
