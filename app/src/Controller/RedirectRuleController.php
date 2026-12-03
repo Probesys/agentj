@@ -41,7 +41,7 @@ final class RedirectRuleController extends AbstractController
             $request->query->getInt('page', 1),
             $perPage,
             [
-                'defaultSortFieldName' => 'rr.id',
+                'defaultSortFieldName' => 'rr.created',
                 'defaultSortDirection' => 'asc',
             ]
         );

@@ -673,3 +673,8 @@ Search.SizeMin: 'Taille minimum'
 Search.StartDate: 'Date de début'
 Search.Subject: Objet
 Search.Title: 'Recherche avancée'
+UrlRewriting.redirect.block.content: "Vous avez essayé d'accéder à une destination qui a été bloquée."
+UrlRewriting.redirect.block.title: 'Destination bloquée'
+UrlRewriting.redirect.confirm: Accéder
+UrlRewriting.redirect.warn.content: 'Vous vous appretez à accéder à une destination protégée.<br />Êtes-vous sûr de vouloir ouvrir ce lien ?'
+UrlRewriting.redirect.warn.title: 'Destination protégée'
