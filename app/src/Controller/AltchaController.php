@@ -15,6 +15,10 @@ class AltchaController extends AbstractController
         private AltchaService $altchaService,
         #[Autowire(env: 'int:ALTCHA_COST')]
         private int $cost,
+        #[Autowire(env: 'int:ALTCHA_COUNTER_MIN')]
+        private int $counterMin,
+        #[Autowire(env: 'int:ALTCHA_COUNTER_MAX')]
+        private int $counterMax,
     ) {
     }
 
@@ -22,7 +26,11 @@ class AltchaController extends AbstractController
     public function show(): JsonResponse
     {
         try {
-            $challenge = $this->altchaService->buildChallenge($this->cost);
+            $challenge = $this->altchaService->buildChallenge(
+                $this->cost,
+                $this->counterMin,
+                $this->counterMax,
+            );
         } catch (Exception $ex) {
             return new JsonResponse(
                 $ex,

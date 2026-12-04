@@ -14,6 +14,7 @@ use App\Service\CryptEncryptService;
 use App\Service\HumanAuthenticationService;
 use App\Service\LocaleService;
 use App\Service\LogService;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
@@ -43,8 +44,7 @@ class SendAuthMailRequestCommand
         private LogService $logService,
         private LocaleService $localeService,
         private LockFactory $lockFactory,
-        #[Autowire(param: 'app.amavisd-release')]
-        public readonly string $amavisdRelease,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -268,6 +268,11 @@ class SendAuthMailRequestCommand
         } catch (\Exception $e) {
             //catch error and save this in message + change status to error
             $messageError = $e->getMessage();
+
+            $this->logger->error("Failed to create authentication email: {$messageError}", [
+                'exception' => $e,
+            ]);
+
             $message->setMessageError($messageError);
             $message->setStatus(MessageStatus::ERROR);
             $this->messageRepository->save($message);
@@ -287,9 +292,15 @@ class SendAuthMailRequestCommand
             return true;
         } catch (\Exception $e) {
             $messageError = $e->getMessage();
+
+            $this->logger->error("Failed to send authentication email: {$messageError}", [
+                'exception' => $e,
+            ]);
+
             $message->setMessageError($messageError);
             $message->setStatus(MessageStatus::ERROR);
             $this->messageRepository->save($message);
+
             return false;
         }
     }

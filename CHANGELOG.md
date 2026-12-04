@@ -1,6 +1,6 @@
 # Changelog of AgentJ
 
-## 2026-11-19 - 2.8.0-rc3
+## 2026-12-04 - 2.8.0
 
 ### Migration notes
 
@@ -18,7 +18,6 @@ Concerning the LDAP connector: if the synchronization starts to fail, you must r
 
 ### Security
 
-- Rebuild Docker images with PHP 8.4.28, nginx 1.26.3-3+deb13u11 and ClamAV 1.5.5
 - Add default security headers to responses ([b2486e98](https://github.com/Probesys/agentj/commit/b2486e98))
 - Add an audit log page ([b5441111](https://github.com/Probesys/agentj/commit/b5441111))
 
@@ -27,7 +26,7 @@ Concerning the LDAP connector: if the synchronization starts to fail, you must r
 - Unsubscribe from mailing lists ([c1bfcd2e](https://github.com/Probesys/agentj/commit/c1bfcd2e), [8b373cf9](https://github.com/Probesys/agentj/commit/8b373cf9), [f2bfa0af](https://github.com/Probesys/agentj/commit/f2bfa0af), [503bf5cf](https://github.com/Probesys/agentj/commit/503bf5cf), [9b8f333a](https://github.com/Probesys/agentj/commit/9b8f333a))
 - Show the spam score indicators in the message info ([36982177](https://github.com/Probesys/agentj/commit/36982177))
 - Log when an admin access user's emails ([4e141910](https://github.com/Probesys/agentj/commit/4e141910), [08e97b57](https://github.com/Probesys/agentj/commit/08e97b57))
-- Protect human authentication with a captcha ([f93337ec](https://github.com/Probesys/agentj/commit/f93337ec))
+- Protect human authentication with a captcha ([f93337ec](https://github.com/Probesys/agentj/commit/f93337ec), [e636109d](https://github.com/Probesys/agentj/commit/e636109d))
 - Display and manage email aliases from the email addresses page ([bda1bf70](https://github.com/Probesys/agentj/commit/bda1bf70))
 - Improve the report:
     - Reorganize the default report and add new variables to customize the report template ([b119ea78](https://github.com/Probesys/agentj/commit/b119ea78))
@@ -61,6 +60,7 @@ Concerning the LDAP connector: if the synchronization starts to fail, you must r
 - Trust the Docker network gateway as a proxy by default ([278d74ad](https://github.com/Probesys/agentj/commit/278d74ad))
 - Update CKEditor5 ([6f991ff5](https://github.com/Probesys/agentj/commit/6f991ff5))
 - Update Symfony ([e0966dfb](https://github.com/Probesys/agentj/commit/e0966dfb))
+- Log errors with Monolog when sending auth requests ([3247e491](https://github.com/Probesys/agentj/commit/3247e491))
 
 ### Documentation
 
