@@ -31,6 +31,10 @@
 {% endblock form_row %}
 
 
+{# The errors are rendered under the field by form_row: Bootstrap 4 must not
+   render them in the label too. #}
+{% block form_label_errors %}{% endblock form_label_errors %}
+
 {% block form_label %}
     {% if label is same as(false) %}
         <div class="{{ block('form_label_class') }}"></div>
