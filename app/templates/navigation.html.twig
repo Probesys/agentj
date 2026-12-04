@@ -167,6 +167,12 @@
                                 <span class="menu-text">{{ 'Navigation.policy'|trans }}</span>
                             </a>
                         </li>
+                        <li class="{% if route == 'list_redirect_rules' %}active{% endif %}">
+                            <a href="{{ path('list_redirect_rules') }}">
+                                <i class="fa fa-link"></i>
+                                <span class="menu-text">{{ 'Navigation.redirect_rules'|trans }}</span>
+                            </a>
+                        </li>
                     {% endif %}
                 {% endif %}
             </ul>

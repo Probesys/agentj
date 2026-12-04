@@ -383,6 +383,15 @@ Entities.User.indexEmail: 'List of email addresses'
 Entities.User.indexLocal: 'List of administrators'
 Entities.User.labels.defaultGroupSetting: 'Default group setting'
 Entities.User.labels.domainSetting: 'Domain setting'
+Entities.RedirectRule.decision.allow: Allow
+Entities.RedirectRule.decision.block: Block
+Entities.RedirectRule.decision.label: Decision
+Entities.RedirectRule.decision.warn: Warn
+Entities.RedirectRule.edit: 'Edit redirect rule'
+Entities.RedirectRule.index: 'List of redirect rules'
+Entities.RedirectRule.label: 'Redirect rule'
+Entities.RedirectRule.new: 'New redirect rule'
+Entities.RedirectRule.pattern: 'Matching pattern'
 Form.Error: Error
 Form.ImportFile: 'Select a file to import'
 Generics.actions.addIpAddress: 'Add a server'
@@ -531,6 +540,8 @@ Message.Dialogs.confirmDeleteDomainContent: 'Are you sure you want to delete thi
 Message.Dialogs.confirmDeleteGroupContent: 'Are you sure you want to delete this group?'
 Message.Dialogs.confirmDeleteMsgContent: 'Are you sure you want to delete the message?'
 Message.Dialogs.confirmDeleteMsgtitle: 'Delete the message'
+Message.Dialogs.confirmDeleteRedirectRuleContent: 'Are you sure you want to delete this redirect rule?'
+Message.Dialogs.confirmDeleteRedirectRuleTitle: 'Delete redirect rule'
 Message.Dialogs.confirmDeleteSenderContentB: 'Are you sure you want to cancel ban for this sender?'
 Message.Dialogs.confirmDeleteSenderContentW: 'Are you sure you want to cancel the authorization for this sender?'
 Message.Dialogs.confirmDeleteSenderTitleB: 'Cancel the ban'
@@ -616,6 +627,7 @@ Navigation.mailboxes.other: 'Other mailboxes'
 Navigation.mainSubTitle: 'Antispam solution AgentJ'
 Navigation.policy: Policies
 Navigation.poweredBy: 'Powered by Agentj'
+Navigation.redirect_rules: 'Redirect rules'
 Navigation.sourceCode: 'Source code'
 Navigation.spammed: 'Spam detected'
 Navigation.untreated: Untreated

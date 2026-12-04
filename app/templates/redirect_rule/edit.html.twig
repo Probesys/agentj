@@ -1,0 +1,9 @@
+{% extends 'modalTemplate.html.twig' %}
+
+{% block modalTitle %}
+  {{ 'Entities.RedirectRule.edit' | trans }}
+{% endblock %}
+
+{% block modalContent %}
+  {{ include('redirect_rule/_form.html.twig') }}
+{% endblock %}
