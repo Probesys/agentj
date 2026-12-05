@@ -11,6 +11,7 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Lock\LockFactory;
 
 #[AsCommand(
     name: 'app:create-alert-for-user',
@@ -20,17 +21,42 @@ class CreateAlertForUserCommand extends Command
 {
     private EntityManagerInterface $entityManager;
     private MessageBusInterface $messageBus;
+    private LockFactory $lockFactory;
 
-    public function __construct(EntityManagerInterface $entityManager, MessageBusInterface $messageBus)
-    {
+    public function __construct(
+        EntityManagerInterface $entityManager,
+        MessageBusInterface $messageBus,
+        LockFactory $lockFactory,
+    ) {
         parent::__construct();
         $this->entityManager = $entityManager;
         $this->messageBus = $messageBus;
+        $this->lockFactory = $lockFactory;
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $output->writeln('Starting create-alert-for-user command...');
+        // The command runs every minute: don't run it twice at the same time,
+        // which would dispatch the same alerts twice.
+        $lock = $this->lockFactory->createLock('create-alert-for-user', ttl: 600);
+
+        if (!$lock->acquire()) {
+            $output->writeln("Can't acquire the create-alert-for-user lock, the command is probably already running.");
+            return Command::FAILURE;
+        }
+
+        try {
+            $this->createAlerts($output);
+        } finally {
+            $lock->release();
+        }
+
+        return Command::SUCCESS;
+    }
+
+    private function createAlerts(OutputInterface $output): void
+    {
+        $output->writeln('Starting create-alert-for-user command...', OutputInterface::VERBOSITY_VERBOSE);
 
         $outMessages = $this->entityManager->getRepository(OutMessage::class)->createQueryBuilder('o')
             ->where('o.content = :content')
@@ -40,7 +66,7 @@ class CreateAlertForUserCommand extends Command
             ->getQuery()
             ->getResult();
 
-        $output->writeln('Number of messages found: ' . count($outMessages));
+        $output->writeln('Number of messages found: ' . count($outMessages), OutputInterface::VERBOSITY_VERBOSE);
 
         foreach ($outMessages as $outMessage) {
             $mailId = $outMessage->getMailId();
@@ -66,8 +92,11 @@ class CreateAlertForUserCommand extends Command
             return $carry + $report['reportCount'];
         }, 0);
 
-        $output->writeln('Total number of reports found: ' . $totalCount);
-        $output->writeln('Number of unique report groups found: ' . count($reports));
+        $output->writeln('Total number of reports found: ' . $totalCount, OutputInterface::VERBOSITY_VERBOSE);
+        $output->writeln(
+            'Number of unique report groups found: ' . count($reports),
+            OutputInterface::VERBOSITY_VERBOSE,
+        );
 
         foreach ($reports as $report) {
             $reportDateString = $report['date']->format('Y-m-d H:i:s');
@@ -103,8 +132,6 @@ class CreateAlertForUserCommand extends Command
             }
         }
 
-        $output->writeln('Finished create-alert-for-user command.');
-
-        return Command::SUCCESS;
+        $output->writeln('Finished create-alert-for-user command.', OutputInterface::VERBOSITY_VERBOSE);
     }
 }
