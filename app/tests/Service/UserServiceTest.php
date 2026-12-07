@@ -190,7 +190,7 @@ class UserServiceTest extends WebTestCase
         );
     }
 
-    public function testSyncUserAndAliasesDoesNotRemoveSenderRulesFromAliasesIfAbsentFromUser(): void
+    public function testSyncUserAndAliasesRemovesSenderRulesFromAliasesIfAbsentFromUser(): void
     {
         $policy = PolicyFactory::createOne();
         $domain = DomainFactory::createOne([
@@ -199,26 +199,31 @@ class UserServiceTest extends WebTestCase
         $user = UserFactory::new()->user($domain)->create([
             'policy' => $policy,
         ]);
-        // Create an alias with a rule missing from the main user. This case
-        // can happen if a user sent an email with an alias email.
+        $userSenderRule = $this->createSenderRule('sender1@' . $domain, $user);
+        // Create an alias with the rule of the main user, and a rule missing
+        // from the main user.
         $alias = UserFactory::new()->alias($user)->create([
             'policy' => null,
         ]);
-        $senderRule = $this->createSenderRule('sender@' . $domain, $alias);
-        self::assertEmpty($user->getSenderRules()->toArray());
+        $aliasSenderRule1 = $this->createSenderRule('sender1@' . $domain, $alias);
+        $aliasSenderRule2 = $this->createSenderRule('sender2@' . $domain, $alias);
         self::assertEqualsCanonicalizing(
-            $this->getAssociatedSenderRuleIds([$senderRule]),
+            $this->getAssociatedSenderRuleIds([$aliasSenderRule1, $aliasSenderRule2]),
             $this->getAssociatedSenderRuleIds($alias->getSenderRules()->toArray()),
         );
 
         $this->userService->syncUserAndAliases($user);
 
-        // Assert that SenderRules associated to alias hasn't been removed.
+        // Assert that the SenderRule missing from the main user has been
+        // removed from the alias.
         $this->refresh($user);
         $this->refresh($alias);
-        self::assertEmpty($user->getSenderRules()->toArray());
         self::assertEqualsCanonicalizing(
-            $this->getAssociatedSenderRuleIds([$senderRule]),
+            $this->getAssociatedSenderRuleIds([$userSenderRule]),
+            $this->getAssociatedSenderRuleIds($user->getSenderRules()->toArray()),
+        );
+        self::assertEqualsCanonicalizing(
+            $this->getAssociatedSenderRuleIds([$aliasSenderRule1]),
             $this->getAssociatedSenderRuleIds($alias->getSenderRules()->toArray()),
         );
     }

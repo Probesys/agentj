@@ -32,6 +32,19 @@ class UserFixture extends Fixture
 
         $manager->persist($user);
 
+        foreach (['user.alias1@blocnormal.fr', 'user.alias2@blocnormal.fr'] as $aliasEmail) {
+            $alias = new User();
+            $alias->setEmail($aliasEmail);
+            $alias->setFullname('user blocnormal');
+            $alias->setUsername($aliasEmail);
+            $alias->setRoles('["ROLE_USER"]');
+            $alias->setDomain($domain);
+            $alias->setOriginalUser($user);
+            $alias->setPolicy($user->getPolicy());
+
+            $manager->persist($alias);
+        }
+
         $user = new User();
         $user->setEmail('user.domain.quota@blocnormal.fr');
         $user->setFullname('userDomainQuota blocnormal');

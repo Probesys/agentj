@@ -163,6 +163,20 @@ then
 	send 'in_pass_known' 'in' 'user@laissepasser.fr' 1
 fi
 
+if [ -z "$1" ] || [ "$1" = "alias" ]
+then
+	echo "---- authorize by sending mail from an alias, for the user and all its aliases ----" 1>&2
+	# Use a dedicated external address: root@smtp.test is already authorized
+	# for user@blocnormal.fr and its aliases by the "block" tests.
+	to_addr='alias@smtp.test' \
+		send 'out_alias' 'out' 'user.alias1@blocnormal.fr' 1
+
+	to_addr='alias@smtp.test' \
+		send 'in_alias_known_other_alias' 'in' 'user.alias2@blocnormal.fr' 1
+	to_addr='alias@smtp.test' \
+		send 'in_alias_known_main_user' 'in' 'user@blocnormal.fr' 1
+fi
+
 if [ -z "$1" ] || [ "$1" = "virusspam" ]
 then
 	echo "---- virus/spam ----" 1>&2
