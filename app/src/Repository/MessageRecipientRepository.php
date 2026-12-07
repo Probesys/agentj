@@ -162,39 +162,6 @@ class MessageRecipientRepository extends BaseRepository
     }
 
     /**
-     * Return all message recipients sent to users member of $group.
-     *
-     * As for findSentToUserByEmail, this method fetches the messages by using
-     * the raw "From" value. See above for the reasons.
-     *
-     * It is highly recommended to recheck the senderEmail on the messages
-     * returned by this method in order to be sure to release or ban the
-     * correct messages.
-     *
-     * @return MessageRecipient[]
-     */
-    public function findSentToGroupMembersByEmail(Group $group): array
-    {
-        $query = $this->getEntityManager()->createQuery(<<<DQL
-            SELECT mr
-            FROM App\Entity\MessageRecipient mr
-            JOIN mr.message m
-            JOIN mr.address ra
-            WHERE mr.status IS NOT NULL
-            AND ra.email IN (
-                SELECT u.email
-                FROM App\Entity\User u
-                JOIN u.groups g
-                WHERE g = :group
-            )
-        DQL);
-
-        $query->setParameter('group', $group);
-
-        return $query->getResult();
-    }
-
-    /**
      * Return all message recipients sent by $senderFrom to $recipientDomain.
      *
      * As for findSentToUserByEmail, this method fetches the messages by using

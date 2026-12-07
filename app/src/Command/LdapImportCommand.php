@@ -113,16 +113,9 @@ class LdapImportCommand extends Command
         $this->groupService->updateSenderRules();
 
         $groupIds = $groupsResult['existing_group_ids'] ?? [];
-        $targetGroupIds = array_reduce(
-            $connector->getTargetGroups()->toArray(),
-            function (array $carry, $group) {
-                $id = $group->getId();
-                $carry[$id] = $id;
-                return $carry;
-            },
-            [],
-        );
-        $groupIds = array_merge($groupIds, $targetGroupIds);
+        foreach ($connector->getTargetGroups() as $group) {
+            $groupIds[$group->getId()] = $group->getId();
+        }
 
         if (count($groupIds) > 0) {
             $this->messageService->reprocessMessagesForGroups($groupIds);

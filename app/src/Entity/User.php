@@ -253,7 +253,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, HasDoma
 
     public function getRoles(): array
     {
-        $roles = json_decode($this->roles ?? '', associative: true);
+        $roles = json_decode($this->roles ?? '[]', associative: true);
 
         if (!is_array($roles)) {
             $roles = [];
@@ -740,6 +740,17 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, HasDoma
     public function isSuperAdmin(): bool
     {
         return in_array('ROLE_SUPER_ADMIN', $this->getRoles());
+    }
+
+    /**
+     * Return whether the user is a regular user or not.
+     */
+    public function isUser(): bool
+    {
+        return (
+            in_array('ROLE_USER', $this->getRoles()) &&
+            count($this->getRoles()) === 1
+        );
     }
 
     /**

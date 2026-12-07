@@ -16,6 +16,7 @@ abstract class BaseMessageRecipientFactory extends PersistentObjectFactory
     protected function defaults(): array|callable
     {
         return [
+            'bspamLevel' => -1.2,
             'content' => self::faker()->randomElement([
                 'V','B','U','S','Y','M','H','O','T','C',
             ]),

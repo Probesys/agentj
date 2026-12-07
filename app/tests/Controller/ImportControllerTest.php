@@ -181,7 +181,7 @@ class ImportControllerTest extends WebTestCase
             'type' => SenderRule::TYPE_GROUP,
             'priority' => SenderRule::PRIORITY_GROUP + $group->getPriority(),
         ]);
-        // MessageRecipientRepository broke the Doctrine cache when we call
+        // reprocessMessagesForUser broke the Doctrine cache when we call
         // findSentToGroupMembersByEmail method. That's why we have to query
         // message again.
         $message2 = MessageFactory::findBy([
@@ -268,7 +268,7 @@ class ImportControllerTest extends WebTestCase
             'type' => SenderRule::TYPE_GROUP,
             'priority' => SenderRule::PRIORITY_GROUP + $group->getPriority(),
         ]);
-        // MessageRecipientRepository broke the Doctrine cache when we call
+        // reprocessMessagesForUser broke the Doctrine cache when we call
         // findSentToGroupMembersByEmail method. That's why we have to query
         // message again.
         $message2 = MessageFactory::findBy([
@@ -354,7 +354,7 @@ class ImportControllerTest extends WebTestCase
             'type' => SenderRule::TYPE_GROUP,
             'priority' => SenderRule::PRIORITY_GROUP + $group->getPriority(),
         ]);
-        // MessageRecipientRepository broke the Doctrine cache when we call
+        // reprocessMessagesForUser broke the Doctrine cache when we call
         // findSentToGroupMembersByEmail method. That's why we have to query
         // message again.
         $message2 = MessageFactory::findBy([
@@ -451,7 +451,7 @@ class ImportControllerTest extends WebTestCase
             'type' => SenderRule::TYPE_GROUP,
             'priority' => SenderRule::PRIORITY_GROUP + $group->getPriority(),
         ]);
-        // MessageRecipientRepository broke the Doctrine cache when we call
+        // reprocessMessagesForUser broke the Doctrine cache when we call
         // findSentToGroupMembersByEmail method. That's why we have to query
         // message again.
         $message2 = MessageFactory::findBy([

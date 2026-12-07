@@ -3,6 +3,7 @@
 namespace App\Tests\Factory;
 
 use App\Entity\SenderRule;
+use App\Entity\User;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
@@ -55,5 +56,45 @@ final class SenderRuleFactory extends PersistentObjectFactory
 
             return $rule;
         });
+    }
+
+    public function allow(User $recipient, string $senderEmail): self
+    {
+        $senderRuleAddress = RuleAddressFactory::findOrCreate([
+            'email' => $senderEmail,
+        ]);
+
+        return $this->with([
+            'user' => $recipient,
+            'senderRuleAddress' => $senderRuleAddress,
+            'wb' => 'allow',
+        ]);
+    }
+
+    public function accept(User $recipient, string $senderEmail): self
+    {
+        $senderRuleAddress = RuleAddressFactory::findOrCreate([
+            'email' => $senderEmail,
+        ]);
+
+        return $this->with([
+            'user' => $recipient,
+            'senderRuleAddress' => $senderRuleAddress,
+            'wb' => 'accept',
+        ]);
+    }
+
+    public function block(User $recipient, string $senderEmail): self
+    {
+        $senderRuleAddress = RuleAddressFactory::findOrCreate([
+            'email' => $senderEmail,
+            'priority' => 6,
+        ]);
+
+        return $this->with([
+            'user' => $recipient,
+            'senderRuleAddress' => $senderRuleAddress,
+            'wb' => 'block',
+        ]);
     }
 }

@@ -8,7 +8,6 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Schema\DefaultExpression\CurrentTimestamp;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
-use Doctrine\ORM\Mapping\JoinTable;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 
 /**
@@ -297,9 +296,7 @@ class Domain
     public function getUsers(): Collection
     {
         return $this->users->filter(
-            fn (User $user) =>
-                !empty($user->getRoles()) &&
-                !str_starts_with($user->getEmail(), '@'),
+            fn (User $user) => $user->isUser(),
         );
     }
 
