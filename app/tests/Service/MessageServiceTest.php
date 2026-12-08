@@ -305,6 +305,12 @@ class MessageServiceTest extends KernelTestCase
             'ruleAddress' => $senderRuleAddress,
             'wb' => 'allow',
         ]);
+        // It's also mapped into a SenderRule for each group's member
+        SenderRuleFactory::new()
+            ->allow($user, $senderEmail)
+            ->priority('groupOverride')
+            ->withGroup($group)
+            ->create();
         $this->groupService->updateSenderRules();
 
         $this->messageService->reprocessMessagesForUser($user, $senderEmail);
@@ -337,7 +343,12 @@ class MessageServiceTest extends KernelTestCase
             'ruleAddress' => $senderRuleAddress,
             'wb' => 'allow',
         ]);
-        $this->groupService->updateSenderRules();
+        // It's also mapped into a SenderRule for each group's member
+        SenderRuleFactory::new()
+            ->allow($user, $senderEmail)
+            ->priority('group')
+            ->withGroup($group)
+            ->create();
 
         $this->messageService->reprocessMessagesForUser($user, $senderEmail);
 
@@ -369,7 +380,12 @@ class MessageServiceTest extends KernelTestCase
             'ruleAddress' => $senderRuleAddress,
             'wb' => 'allow',
         ]);
-        $this->groupService->updateSenderRules();
+        // It's also mapped into a SenderRule for each group's member
+        SenderRuleFactory::new()
+            ->allow($user, $senderEmail)
+            ->priority('group')
+            ->withGroup($group)
+            ->create();
 
         $this->messageService->reprocessMessagesForGroups([$group->getId()]);
 
@@ -396,16 +412,21 @@ class MessageServiceTest extends KernelTestCase
             ->spamLevel(-1.2)
             ->create();
         // Create a new GroupRule
+        SenderRuleFactory::new()
+            ->accept($user, $senderEmail)
+            ->priority('group')
+            ->withGroup($group)
+            ->create();
         $senderRuleAddress = RuleAddressFactory::findOrCreate([
             'priority' => 6,
             'email' => $senderEmail,
         ]);
+        // It's also mapped into a SenderRule for each group's member
         GroupRuleFactory::new()->create([
             'group' => $group,
             'ruleAddress' => $senderRuleAddress,
             'wb' => 'accept',
         ]);
-        $this->groupService->updateSenderRules();
 
         $this->messageService->reprocessMessagesForGroups([$group->getId()]);
 
@@ -441,7 +462,12 @@ class MessageServiceTest extends KernelTestCase
             'ruleAddress' => $senderRuleAddress,
             'wb' => 'accept',
         ]);
-        $this->groupService->updateSenderRules();
+        // It's also mapped into a SenderRule for each group's member
+        SenderRuleFactory::new()
+            ->accept($user, $senderEmail)
+            ->priority('group')
+            ->withGroup($group)
+            ->create();
 
         $this->messageService->reprocessMessagesForGroups([$group->getId()]);
 
@@ -474,7 +500,12 @@ class MessageServiceTest extends KernelTestCase
             'ruleAddress' => $senderRuleAddress,
             'wb' => 'accept',
         ]);
-        $this->groupService->updateSenderRules();
+        // It's also mapped into a SenderRule for each group's member
+        SenderRuleFactory::new()
+            ->accept($user, $senderEmail)
+            ->priority('group')
+            ->withGroup($group)
+            ->create();
 
         $this->messageService->reprocessMessagesForGroups([$group->getId()]);
 
@@ -507,7 +538,12 @@ class MessageServiceTest extends KernelTestCase
             'ruleAddress' => $senderRuleAddress,
             'wb' => 'block',
         ]);
-        $this->groupService->updateSenderRules();
+        // It's also mapped into a SenderRule for each group's member
+        SenderRuleFactory::new()
+            ->block($user, $senderEmail)
+            ->priority('group')
+            ->withGroup($group)
+            ->create();
 
         $this->messageService->reprocessMessagesForGroups([$group->getId()]);
 
@@ -540,7 +576,12 @@ class MessageServiceTest extends KernelTestCase
             'ruleAddress' => $senderRuleAddress,
             'wb' => 'block',
         ]);
-        $this->groupService->updateSenderRules();
+        // It's also mapped into a SenderRule for each group's member
+        SenderRuleFactory::new()
+            ->block($user, $senderEmail)
+            ->priority('group')
+            ->withGroup($group)
+            ->create();
 
         $this->messageService->reprocessMessagesForGroups([$group->getId()]);
 
@@ -573,7 +614,12 @@ class MessageServiceTest extends KernelTestCase
             'ruleAddress' => $senderRuleAddress,
             'wb' => 'block',
         ]);
-        $this->groupService->updateSenderRules();
+        // It's also mapped into a SenderRule for each group's member
+        SenderRuleFactory::new()
+            ->block($user, $senderEmail)
+            ->priority('group')
+            ->withGroup($group)
+            ->create();
 
         $this->messageService->reprocessMessagesForGroups([$group->getId()]);
 
@@ -606,7 +652,12 @@ class MessageServiceTest extends KernelTestCase
             'ruleAddress' => $senderRuleAddress,
             'wb' => 'block',
         ]);
-        $this->groupService->updateSenderRules();
+        // It's also mapped into a SenderRule for each group's member
+        SenderRuleFactory::new()
+            ->block($user, $senderEmail)
+            ->priority('group')
+            ->withGroup($group)
+            ->create();
 
         $this->messageService->reprocessMessagesForGroups([$group->getId()]);
 
@@ -639,7 +690,12 @@ class MessageServiceTest extends KernelTestCase
             'ruleAddress' => $senderRuleAddress,
             'wb' => 'accept',
         ]);
-        $this->groupService->updateSenderRules();
+        // It's also mapped into a SenderRule for each group's member
+        SenderRuleFactory::new()
+            ->accept($user, $senderEmail)
+            ->priority('group')
+            ->withGroup($group)
+            ->create();
 
         $this->messageService->reprocessMessagesForGroups([$group->getId()]);
 
@@ -678,7 +734,12 @@ class MessageServiceTest extends KernelTestCase
             'ruleAddress' => $senderRuleAddress,
             'wb' => 'block',
         ]);
-        $this->groupService->updateSenderRules();
+        // It's also mapped into a SenderRule for each group's member
+        SenderRuleFactory::new()
+            ->block($user, $senderEmail)
+            ->priority('group')
+            ->withGroup($group)
+            ->create();
 
         $this->messageService->reprocessMessagesForGroups([$group->getId()]);
 
@@ -686,22 +747,6 @@ class MessageServiceTest extends KernelTestCase
         // User priority prevails, so the status is updated accordingly
         self::assertSame(MessageStatus::AUTHORIZED, $messageRecipient->getStatus());
     }
-
-/**
-- user allow sender
-- user allow sender, message is virus
-- user allow sender, not same sender (TODO: how is it possible?)
-- user accept sender, message is no spam
-- user accept sender, message is spam
-- user accept sender, message is virus
-- user block sender
-- user block sender with already authorized/restored message
-- user block sender, message is virus
-- user block sender, not same sender (TODO: how is it possible?)
-- user doesn't know sender (TODO: not sure)
-- sender complex fromAddr
-- group rule override user rule
-*/
 
     public function testReprocessMessagesForDomainWhenAddDomainRuleToAllowSender(): void
     {
