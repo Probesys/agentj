@@ -96,9 +96,9 @@ class MessageServiceTest extends KernelTestCase
 
     public function testReprocessMessagesForUserWhenUserAcceptsSender(): void
     {
-        $domain = DomainFactory::new()->create([
-            'authorizedSendersSpamLevel' => 2.0,
-        ]);
+        $domain = DomainFactory::new()
+            ->withAuthorizedSendersSpamLevel(2)
+            ->create();
         $user = UserFactory::new()->user($domain)->create();
         $senderEmail = 'alix@example.com';
         $messageRecipient = MessageRecipientFactory::new()
@@ -119,9 +119,9 @@ class MessageServiceTest extends KernelTestCase
 
     public function testDoNotReprocessMessagesForUserWhenUserAcceptsSenderSpam(): void
     {
-        $domain = DomainFactory::new()->create([
-            'authorizedSendersSpamLevel' => 2.0,
-        ]);
+        $domain = DomainFactory::new()
+            ->withAuthorizedSendersSpamLevel(2)
+            ->create();
         $user = UserFactory::new()->user($domain)->create();
         $senderEmail = 'alix@example.com';
         $messageRecipient = MessageRecipientFactory::new()
@@ -379,9 +379,9 @@ class MessageServiceTest extends KernelTestCase
 
     public function testReprocessMessagesForGroupWhenAddGroupRuleToAcceptSender(): void
     {
-        $domain = DomainFactory::new()->create([
-            'authorizedSendersSpamLevel' => 2.0,
-        ]);
+        $domain = DomainFactory::new()
+            ->withAuthorizedSendersSpamLevel(2)
+            ->create();
         $senderEmail = 'alix@example.com';
         $user = UserFactory::new()->user($domain)->create();
         $group = GroupFactory::new()->create([
@@ -415,9 +415,9 @@ class MessageServiceTest extends KernelTestCase
 
     public function testReprocessMessagesForGroupWhenAddGroupRuleToAcceptSenderSpam(): void
     {
-        $domain = DomainFactory::new()->create([
-            'authorizedSendersSpamLevel' => 2.0,
-        ]);
+        $domain = DomainFactory::new()
+            ->withAuthorizedSendersSpamLevel(2)
+            ->create();
         $senderEmail = 'alix@example.com';
         $user = UserFactory::new()->user($domain)->create();
         $group = GroupFactory::new()->create([
@@ -448,22 +448,6 @@ class MessageServiceTest extends KernelTestCase
         $this->refresh($messageRecipient);
         self::assertSame(MessageStatus::UNTREATED, $messageRecipient->getStatus());
     }
-
-/**
-- user allow sender
-- user allow sender, message is virus
-- user allow sender, not same sender (TODO: how is it possible?)
-- user accept sender, message is no spam
-- user accept sender, message is spam
-- user accept sender, message is virus
-- user block sender
-- user block sender with already authorized/restored message
-- user block sender, message is virus
-- user block sender, not same sender (TODO: how is it possible?)
-- user doesn't know sender (TODO: not sure)
-- sender complex fromAddr
-- group rule override user rule
-*/
 
     public function testReprocessMessagesForGroupWhenAddGroupRuleToAcceptSenderVirus(): void
     {
@@ -663,7 +647,7 @@ class MessageServiceTest extends KernelTestCase
         self::assertSame(MessageStatus::AUTHORIZED, $messageRecipient->getStatus());
     }
 
-    public function testReprocessMessagesForGroupWhenUserRuleAlreadyExists(): void
+    public function testDoNotReprocessMessagesForGroupWhenUserRuleAlreadyExists(): void
     {
         $domain = DomainFactory::new()->create();
         $senderEmail = 'alix@example.com';
@@ -701,6 +685,310 @@ class MessageServiceTest extends KernelTestCase
         $this->refresh($messageRecipient);
         // User priority prevails, so the status is updated accordingly
         self::assertSame(MessageStatus::AUTHORIZED, $messageRecipient->getStatus());
+    }
+
+/**
+- user allow sender
+- user allow sender, message is virus
+- user allow sender, not same sender (TODO: how is it possible?)
+- user accept sender, message is no spam
+- user accept sender, message is spam
+- user accept sender, message is virus
+- user block sender
+- user block sender with already authorized/restored message
+- user block sender, message is virus
+- user block sender, not same sender (TODO: how is it possible?)
+- user doesn't know sender (TODO: not sure)
+- sender complex fromAddr
+- group rule override user rule
+*/
+
+    public function testReprocessMessagesForDomainWhenAddDomainRuleToAllowSender(): void
+    {
+        $domain = DomainFactory::new()->create();
+        $senderEmail = 'alix@example.com';
+        $user = UserFactory::new()->user($domain)->create();
+        $messageRecipient = MessageRecipientFactory::new()
+            ->from($senderEmail)
+            ->to($user)
+            ->untreated()
+            ->create();
+        SenderRuleFactory::new()
+            ->allow($user, $senderEmail)
+            ->priority('domain')
+            ->create();
+
+        $this->messageService->reprocessMessagesForDomain($domain, $senderEmail);
+
+        $this->refresh($messageRecipient);
+        self::assertSame(MessageStatus::AUTHORIZED, $messageRecipient->getStatus());
+    }
+
+    public function testReprocessMessagesForDomainWhenAddDomainRuleToAcceptSender(): void
+    {
+        $domain = DomainFactory::new()
+            ->withAuthorizedSendersSpamLevel(2)
+            ->create();
+        $senderEmail = 'alix@example.com';
+        $user = UserFactory::new()->user($domain)->create();
+        $messageRecipient = MessageRecipientFactory::new()
+            ->from($senderEmail)
+            ->to($user)
+            ->untreated()
+            ->spamLevel(-1.2)
+            ->create();
+        SenderRuleFactory::new()
+            ->accept($user, $senderEmail)
+            ->priority('domain')
+            ->create();
+
+        $this->messageService->reprocessMessagesForDomain($domain, $senderEmail);
+
+        $this->refresh($messageRecipient);
+        self::assertSame(MessageStatus::AUTHORIZED, $messageRecipient->getStatus());
+    }
+
+    public function testReprocessMessagesForDomainWhenAddDomainRuleToAcceptSenderSpam(): void
+    {
+        $domain = DomainFactory::new()
+            ->withAuthorizedSendersSpamLevel(2)
+            ->create();
+        $senderEmail = 'alix@example.com';
+        $user = UserFactory::new()->user($domain)->create();
+        $messageRecipient = MessageRecipientFactory::new()
+            ->from($senderEmail)
+            ->to($user)
+            ->untreated()
+            ->spamLevel(12)
+            ->create();
+        SenderRuleFactory::new()
+            ->accept($user, $senderEmail)
+            ->priority('domain')
+            ->create();
+
+        $this->messageService->reprocessMessagesForDomain($domain, $senderEmail);
+
+        $this->refresh($messageRecipient);
+        self::assertSame(MessageStatus::UNTREATED, $messageRecipient->getStatus());
+    }
+
+    public function testReprocessMessagesForDomainWhenAddDomainRuleToAcceptSenderVirus(): void
+    {
+        $domain = DomainFactory::new()->create();
+        $senderEmail = 'alix@example.com';
+        $user = UserFactory::new()->user($domain)->create();
+        $messageRecipient = MessageRecipientFactory::new()
+            ->from($senderEmail)
+            ->to($user)
+            ->virus()
+            ->create();
+        SenderRuleFactory::new()
+            ->accept($user, $senderEmail)
+            ->priority('domain')
+            ->create();
+
+        $this->messageService->reprocessMessagesForDomain($domain, $senderEmail);
+
+        $this->refresh($messageRecipient);
+        self::assertSame(MessageStatus::VIRUS, $messageRecipient->getStatus());
+    }
+
+    public function testReprocessMessagesForDomainWhenAddDomainRuleToBlockSender(): void
+    {
+        $domain = DomainFactory::new()->create();
+        $senderEmail = 'alix@example.com';
+        $user = UserFactory::new()->user($domain)->create();
+        $messageRecipient = MessageRecipientFactory::new()
+            ->from($senderEmail)
+            ->to($user)
+            ->untreated()
+            ->create();
+        SenderRuleFactory::new()
+            ->block($user, $senderEmail)
+            ->priority('domain')
+            ->create();
+
+        $this->messageService->reprocessMessagesForDomain($domain, $senderEmail);
+
+        $this->refresh($messageRecipient);
+        self::assertSame(MessageStatus::BANNED, $messageRecipient->getStatus());
+    }
+
+    public function testReprocessMessagesForDomainWhenAddDomainRuleToBlockSenderForAlreadyRestoredMessage(): void
+    {
+        $domain = DomainFactory::new()->create();
+        $senderEmail = 'alix@example.com';
+        $user = UserFactory::new()->user($domain)->create();
+        $messageRecipient = MessageRecipientFactory::new()
+            ->from($senderEmail)
+            ->to($user)
+            ->restored()
+            ->create();
+        SenderRuleFactory::new()
+            ->block($user, $senderEmail)
+            ->priority('domain')
+            ->create();
+
+        $this->messageService->reprocessMessagesForDomain($domain, $senderEmail);
+
+        $this->refresh($messageRecipient);
+        self::assertSame(MessageStatus::RESTORED, $messageRecipient->getStatus());
+    }
+
+    public function testReprocessMessagesForDomainWhenAddDomainRuleToBlockSenderForAlreadyAuthorizedMessage(): void
+    {
+        $domain = DomainFactory::new()->create();
+        $senderEmail = 'alix@example.com';
+        $user = UserFactory::new()->user($domain)->create();
+        $messageRecipient = MessageRecipientFactory::new()
+            ->from($senderEmail)
+            ->to($user)
+            ->authorized()
+            ->create();
+        SenderRuleFactory::new()
+            ->block($user, $senderEmail)
+            ->priority('domain')
+            ->create();
+
+        $this->messageService->reprocessMessagesForDomain($domain, $senderEmail);
+
+        $this->refresh($messageRecipient);
+        self::assertSame(MessageStatus::AUTHORIZED, $messageRecipient->getStatus());
+    }
+
+    public function testReprocessMessagesForDomainWhenAddDomainRuleToBlockSenderVirus(): void
+    {
+        $domain = DomainFactory::new()->create();
+        $senderEmail = 'alix@example.com';
+        $user = UserFactory::new()->user($domain)->create();
+        $messageRecipient = MessageRecipientFactory::new()
+            ->from($senderEmail)
+            ->to($user)
+            ->virus()
+            ->create();
+        SenderRuleFactory::new()
+            ->block($user, $senderEmail)
+            ->priority('domain')
+            ->create();
+
+        $this->messageService->reprocessMessagesForDomain($domain, $senderEmail);
+
+        $this->refresh($messageRecipient);
+        self::assertSame(MessageStatus::VIRUS, $messageRecipient->getStatus());
+    }
+
+    #[DataProvider('addressesProvider')]
+    public function testReprocessMessagesForDomainWhenAddDomainRuleToAcceptExtraAddressCases(string $senderEmail): void
+    {
+        $domain = DomainFactory::new()->create();
+        $user = UserFactory::new()->user($domain)->create();
+        $messageRecipient = MessageRecipientFactory::new()
+            ->from($senderEmail)
+            ->to($user)
+            ->untreated()
+            ->create();
+        SenderRuleFactory::new()
+            ->accept($user, $senderEmail)
+            ->priority('domain')
+            ->create();
+
+        $this->messageService->reprocessMessagesForDomain($domain, $senderEmail);
+
+        $this->refresh($messageRecipient);
+        self::assertSame(MessageStatus::AUTHORIZED, $messageRecipient->getStatus());
+    }
+
+    public function testDoNotReprocessMessagesForDomainWhenUserRuleAlreadyExists(): void
+    {
+        $domain = DomainFactory::new()->create();
+        $senderEmail = 'alix@example.com';
+        $user = UserFactory::new()->user($domain)->create();
+        $group = GroupFactory::new()->create([
+            'domain' => $domain,
+        ]);
+        $group->addUser($user);
+        $this->save($group);
+        $messageRecipient = MessageRecipientFactory::new()
+            ->from($senderEmail)
+            ->to($user)
+            ->untreated()
+            ->create();
+        // Create a new SenderRule (user priority)
+        SenderRuleFactory::new()
+            ->allow($user, $senderEmail)
+            ->priority('user');
+        // Create a new SenderRule (domain priority)
+        SenderRuleFactory::new()
+            ->block($user, $senderEmail)
+            ->priority('domain');
+
+        $this->messageService->reprocessMessagesForDomain($domain, $senderEmail);
+
+        $this->refresh($messageRecipient);
+        // User priority prevails, so reprocessMessagesForDomain did not update status
+        self::assertSame(MessageStatus::UNTREATED, $messageRecipient->getStatus());
+    }
+
+    public function testDoNotReprocessMessagesForDomainWhenGroupRuleAlreadyExists(): void
+    {
+        $domain = DomainFactory::new()->create();
+        $senderEmail = 'alix@example.com';
+        $user = UserFactory::new()->user($domain)->create();
+        $group = GroupFactory::new()->create([
+            'domain' => $domain,
+        ]);
+        $group->addUser($user);
+        $this->save($group);
+        $messageRecipient = MessageRecipientFactory::new()
+            ->from($senderEmail)
+            ->to($user)
+            ->untreated()
+            ->create();
+        // Create a new SenderRule (user priority)
+        SenderRuleFactory::new()
+            ->allow($user, $senderEmail)
+            ->priority('group');
+        // Create a new SenderRule (domain priority)
+        SenderRuleFactory::new()
+            ->block($user, $senderEmail)
+            ->priority('domain');
+
+        $this->messageService->reprocessMessagesForDomain($domain, $senderEmail);
+
+        $this->refresh($messageRecipient);
+        // Group priority prevails, so reprocessMessagesForDomain did not update status
+        self::assertSame(MessageStatus::UNTREATED, $messageRecipient->getStatus());
+    }
+
+    public function testDoNotReprocessMessagesForDomainWhenGroupRuleOverrideAlreadyExists(): void
+    {
+        $domain = DomainFactory::new()->create();
+        $senderEmail = 'alix@example.com';
+        $user = UserFactory::new()->user($domain)->create();
+        $group = GroupFactory::new()->create([
+            'domain' => $domain,
+        ]);
+        $group->addUser($user);
+        $this->save($group);
+        $messageRecipient = MessageRecipientFactory::new()
+            ->from($senderEmail)
+            ->to($user)
+            ->untreated()
+            ->create();
+        // Create a new SenderRule (user priority)
+        SenderRuleFactory::new()
+            ->allow($user, $senderEmail)
+            ->priority('groupOverride');
+        // Create a new SenderRule (domain priority)
+        SenderRuleFactory::new()
+            ->block($user, $senderEmail)
+            ->priority('domain');
+
+        $this->messageService->reprocessMessagesForDomain($domain, $senderEmail);
+
+        $this->refresh($messageRecipient);
+        // Group override priority prevails, so reprocessMessagesForDomain did not update status
+        self::assertSame(MessageStatus::UNTREATED, $messageRecipient->getStatus());
     }
 
     /**

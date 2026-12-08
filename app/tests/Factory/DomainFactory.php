@@ -93,4 +93,11 @@ final class DomainFactory extends PersistentObjectFactory
             'messageAlert' => $messageAlert,
         ]);
     }
+
+    public function withAuthorizedSendersSpamLevel(float $authorizedSendersSpamLevel): self
+    {
+        return $this->with([
+            'authorizedSendersSpamLevel' => $authorizedSendersSpamLevel,
+        ]);
+    }
 }

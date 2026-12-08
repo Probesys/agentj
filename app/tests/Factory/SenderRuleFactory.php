@@ -98,4 +98,21 @@ final class SenderRuleFactory extends PersistentObjectFactory
             'wb' => 'block',
         ]);
     }
+
+    /**
+     * @param 'user'|'group'|'groupOverride'|'domain' $type
+     */
+    public function priority(string $type): self
+    {
+        $priority = match ($type) {
+            'user' => SenderRule::PRIORITY_USER,
+            'group' => SenderRule::PRIORITY_GROUP,
+            'groupOverride' => SenderRule::PRIORITY_GROUP_OVERRIDE,
+            'domain' => SenderRule::PRIORITY_DOMAIN,
+        };
+
+        return $this->with([
+            'priority' => $priority,
+        ]);
+    }
 }
