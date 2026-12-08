@@ -61,6 +61,7 @@ final class SenderRuleFactory extends PersistentObjectFactory
     public function allow(User $recipient, string $senderEmail): self
     {
         $senderRuleAddress = RuleAddressFactory::findOrCreate([
+            'priority' => 6,
             'email' => $senderEmail,
         ]);
 

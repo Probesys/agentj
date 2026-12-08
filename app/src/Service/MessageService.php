@@ -217,7 +217,8 @@ class MessageService
                 foreach ($group->getGroupRules() as $groupRule) {
                     $email = $groupRule->getRuleAddress()->getEmail();
 
-                    if (!Email::validate($email)) {
+                    $inputEmail = Email::parse($email);
+                    if (!Email::validate($inputEmail)) {
                         continue;
                     }
 
