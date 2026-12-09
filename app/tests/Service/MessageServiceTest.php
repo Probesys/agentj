@@ -4,11 +4,14 @@ namespace App\Tests\Service;
 
 use App\Amavis\MessageStatus;
 use App\Entity\SenderRule;
+use App\Entity\Message;
+use App\Entity\MessageRecipient;
 use App\Service\GroupService;
 use App\Service\MessageService;
 use App\Tests\Factory\DomainFactory;
 use App\Tests\Factory\GroupFactory;
 use App\Tests\Factory\GroupRuleFactory;
+use App\Tests\Factory\MessageFactory;
 use App\Tests\Factory\MessageRecipientFactory;
 use App\Tests\Factory\RuleAddressFactory;
 use App\Tests\Factory\SenderRuleFactory;
@@ -323,16 +326,33 @@ class MessageServiceTest extends KernelTestCase
     {
         $domain = DomainFactory::new()->create();
         $senderEmail = 'alix@example.com';
-        $user = UserFactory::new()->user($domain)->create();
+        $user1 = UserFactory::new()->user($domain)->create();
+        $user2 = UserFactory::new()->user($domain)->create();
         $group = GroupFactory::new()->create([
             'domain' => $domain,
         ]);
-        $user->addGroup($group);
-        $messageRecipient = MessageRecipientFactory::new()
+        $group->addUser($user1);
+        $this->save($group);
+        $message = MessageFactory::new()
             ->from($senderEmail)
-            ->to($user)
             ->untreated()
             ->create();
+        $user1MessageRecipient = MessageRecipientFactory::new()
+            ->reuse($message)
+            ->to($user1)
+            ->untreated()
+            ->create([
+                'mailId' => $message->getMailId(),
+                'rseqnum' => 1,
+            ]);
+        $user2MessageRecipient = MessageRecipientFactory::new()
+            ->reuse($message)
+            ->to($user2)
+            ->untreated()
+            ->create([
+                'mailId' => $message->getMailId(),
+                'rseqnum' => 2,
+            ]);
         // Create a new GroupRule
         $senderRuleAddress = RuleAddressFactory::findOrCreate([
             'priority' => 6,
@@ -345,15 +365,17 @@ class MessageServiceTest extends KernelTestCase
         ]);
         // It's also mapped into a SenderRule for each group's member
         SenderRuleFactory::new()
-            ->allow($user, $senderEmail)
+            ->allow($user1, $senderEmail)
             ->priority('group')
             ->withGroup($group)
             ->create();
 
-        $this->messageService->reprocessMessagesForUser($user, $senderEmail);
+        $this->messageService->reprocessMessagesForGroups([$group->getId()]);
 
-        $this->refresh($messageRecipient);
-        self::assertSame(MessageStatus::AUTHORIZED, $messageRecipient->getStatus());
+        $this->refresh($user1MessageRecipient);
+        $this->refresh($user2MessageRecipient);
+        self::assertSame(MessageStatus::AUTHORIZED, $user1MessageRecipient->getStatus());
+        self::assertSame(MessageStatus::UNTREATED, $user2MessageRecipient->getStatus());
     }
 
     public function testReprocessMessagesForGroupWhenAddGroupRuleToAllowSenderVirus(): void

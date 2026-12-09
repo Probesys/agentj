@@ -10,6 +10,8 @@ use App\Tests\Factory\AddressFactory;
 use App\Tests\Factory\DomainFactory;
 use App\Tests\Factory\GroupFactory;
 use App\Tests\Factory\GroupRuleFactory;
+use App\Tests\Factory\MessageFactory;
+use App\Tests\Factory\MessageRecipientFactory;
 use App\Tests\Factory\RuleAddressFactory;
 use App\Tests\Factory\SenderRuleFactory;
 use App\Tests\Factory\UserFactory;
@@ -59,19 +61,26 @@ class GroupRuleControllerTest extends WebTestCase
         ]);
         $group2->addUser($recipient2);
         $this->save($group2);
-        [$senderAddress, $recipientAddress1] = $this->setupAddresses($sender, $recipient1);
-        $recipientAddress2 = AddressFactory::createOne([
-            'domain' => Url::reverseDomainName($recipient2->getDomain()->getDomain()),
-            'partitionTag' => 0,
-            'email' => $recipient2->getEmail(),
-        ]);
-        $message = $this->setupMail(
-            $senderAddress,
-            [$recipientAddress1,$recipientAddress2],
-            status: MessageStatus::UNTREATED,
-        );
-        $messageRecipient1 = $this->getMessageRecipient($message, 1);
-        $messageRecipient2 = $this->getMessageRecipient($message, 2);
+        $message = MessageFactory::new()
+            ->from($sender->getEmail())
+            ->untreated()
+            ->create();
+        $messageRecipient1 = MessageRecipientFactory::new()
+            ->reuse($message)
+            ->to($recipient1)
+            ->untreated()
+            ->create([
+                'mailId' => $message->getMailId(),
+                'rseqnum' => 1,
+            ]);
+        $messageRecipient2 = MessageRecipientFactory::new()
+            ->reuse($message)
+            ->to($recipient2)
+            ->untreated()
+            ->create([
+                'mailId' => $message->getMailId(),
+                'rseqnum' => 2,
+            ]);
         $initialGroupRulesCount = GroupRuleFactory::count();
 
         $token = $this->generateCsrfToken($this->client, 'group-sender-rule-create');
@@ -122,13 +131,18 @@ class GroupRuleControllerTest extends WebTestCase
         ]);
         $group->addUser($recipient);
         $this->save($group);
-        [$senderAddress, $recipientAddress1] = $this->setupAddresses($sender, $recipient);
-        $message = $this->setupMail(
-            $senderAddress,
-            [$recipientAddress1],
-            status: MessageStatus::UNTREATED,
-        );
-        $messageRecipient1 = $this->getMessageRecipient($message, 1);
+        $message = MessageFactory::new()
+            ->from($sender->getEmail())
+            ->untreated()
+            ->create();
+        $messageRecipient1 = MessageRecipientFactory::new()
+            ->reuse($message)
+            ->to($recipient)
+            ->untreated()
+            ->create([
+                'mailId' => $message->getMailId(),
+                'rseqnum' => 1,
+            ]);
         $initialGroupRulesCount = GroupRuleFactory::count();
 
         $token = $this->generateCsrfToken($this->client, 'group-sender-rule-create');
@@ -148,18 +162,17 @@ class GroupRuleControllerTest extends WebTestCase
         // Message and MessageRecipient status unchanged as group is not active
         self::assertSame(MessageStatus::UNTREATED, $message->getStatus());
         self::assertSame(MessageStatus::UNTREATED, $messageRecipient1->getStatus());
-        $senderRuleAddress = RuleAddressFactory::findOrCreate([
+        $senderRuleAddress = RuleAddressFactory::findBy([
             'priority' => 6,
             'email' => $sender->getEmail(),
-        ]);
-        $updatedSenderRule = SenderRuleFactory::findBy([
+        ])[0];
+        SenderRuleFactory::assert()->count(0, [
             'user' => $recipient,
             'senderRuleAddress' => $senderRuleAddress,
             'wb' => 'B',
             'type' => SenderRule::TYPE_GROUP,
             'priority' => SenderRule::PRIORITY_GROUP + $group->getPriority(),
         ]);
-        self::assertEmpty($updatedSenderRule);
     }
 
     public function testCreateGroupRuleShouldNotApplyOnPendingMessagesWhenPriorityIsNotHighest(): void

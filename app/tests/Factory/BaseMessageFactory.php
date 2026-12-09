@@ -3,6 +3,7 @@
 namespace App\Tests\Factory;
 
 use App\Entity\BaseMessage;
+use App\Util\Url;
 use Zenstruck\Foundry\Object\Instantiator;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
@@ -32,6 +33,22 @@ abstract class BaseMessageFactory extends PersistentObjectFactory
             'validateCaptcha' => self::faker()->randomNumber(),
             'isMlist' => null,
         ];
+    }
+
+    public function from(string $senderEmail): static
+    {
+        $domainParts = explode('@', $senderEmail);
+
+        $senderAddress = AddressFactory::findOrCreate([
+            'domain' => Url::reverseDomainName($domainParts[1]),
+            'partitionTag' => 0,
+            'email' => $senderEmail,
+        ]);
+
+        return $this->with([
+            'senderAddress' => $senderAddress,
+            'fromAddr' => $senderEmail,
+        ]);
     }
 
     #[\Override]

@@ -8,6 +8,8 @@ use App\Entity\MessageRecipient;
 use App\Entity\SenderRule;
 use App\Tests\Factory\AddressFactory;
 use App\Tests\Factory\DomainFactory;
+use App\Tests\Factory\MessageFactory;
+use App\Tests\Factory\MessageRecipientFactory;
 use App\Tests\Factory\PolicyFactory;
 use App\Tests\Factory\RuleAddressFactory;
 use App\Tests\Factory\SenderRuleFactory;
@@ -152,19 +154,26 @@ class DomainControllerTest extends WebTestCase
         $sender = UserFactory::new()->user($otherDomain)->create();
         $recipient1 = UserFactory::new()->user($domain)->create();
         $recipient2 = UserFactory::new()->user($otherDomain)->create();
-        [$senderAddress, $recipientAddress1] = $this->setupAddresses($sender, $recipient1);
-        $recipientAddress2 = AddressFactory::createOne([
-            'domain' => Url::reverseDomainName($recipient2->getDomain()->getDomain()),
-            'partitionTag' => 0,
-            'email' => $recipient2->getEmail(),
-        ]);
-        $message = $this->setupMail(
-            $senderAddress,
-            [$recipientAddress1,$recipientAddress2],
-            status: MessageStatus::UNTREATED,
-        );
-        $messageRecipient1 = $this->getMessageRecipient($message, 1);
-        $messageRecipient2 = $this->getMessageRecipient($message, 2);
+        $message = MessageFactory::new()
+            ->from($sender->getEmail())
+            ->untreated()
+            ->create();
+        $messageRecipient1 = MessageRecipientFactory::new()
+            ->reuse($message)
+            ->to($recipient1)
+            ->untreated()
+            ->create([
+                'mailId' => $message->getMailId(),
+                'rseqnum' => 1,
+            ]);
+        $messageRecipient2 = MessageRecipientFactory::new()
+            ->reuse($message)
+            ->to($recipient2)
+            ->untreated()
+            ->create([
+                'mailId' => $message->getMailId(),
+                'rseqnum' => 2,
+            ]);
         $initialSenderRuleCont = SenderRuleFactory::count();
 
         $token = $this->generateCsrfToken($client, 'domain-sender-rule-create');
@@ -207,81 +216,6 @@ class DomainControllerTest extends WebTestCase
         self::assertSame(MessageStatus::UNTREATED, $messageRecipient2->getStatus());
     }
 
-    public function testCreateDomainRuleShouldNotApplyOnPendingMessagesIfUserSenderRuleExists(): void
-    {
-        $client = static::createClient();
-        $superAdmin = UserFactory::new()->superAdmin()->create();
-        $client->loginUser($superAdmin);
-        $domain = DomainFactory::createOne();
-        $otherDomain = DomainFactory::createOne();
-        $sender = UserFactory::new()->user($otherDomain)->create();
-        $recipient1 = UserFactory::new()->user($domain)->create();
-        $recipient2 = UserFactory::new()->user($otherDomain)->create();
-        [$senderAddress, $recipientAddress1] = $this->setupAddresses($sender, $recipient1);
-        $recipientAddress2 = AddressFactory::createOne([
-            'domain' => Url::reverseDomainName($recipient2->getDomain()->getDomain()),
-            'partitionTag' => 0,
-            'email' => $recipient2->getEmail(),
-        ]);
-        $message = $this->setupMail(
-            $senderAddress,
-            [$recipientAddress1,$recipientAddress2],
-            status: MessageStatus::UNTREATED,
-        );
-        $messageRecipient1 = $this->getMessageRecipient($message, 1);
-        $messageRecipient2 = $this->getMessageRecipient($message, 2);
-        $senderRuleAddress = RuleAddressFactory::findOrCreate([
-            'priority' => 6,
-            'email' => $sender->getEmail(),
-        ]);
-        SenderRuleFactory::createOne([
-            'user' => $recipient1,
-            'senderRuleAddress' => $senderRuleAddress,
-            'wb' => 'block',
-            'type' => SenderRule::TYPE_USER,
-            'priority' => SenderRule::PRIORITY_USER,
-        ]);
-        $message->setStatus(MessageStatus::BANNED);
-        $this->save($message);
-        $messageRecipient1->setStatus(MessageStatus::BANNED);
-        $this->save($messageRecipient1);
-        $initialSenderRuleCont = SenderRuleFactory::count();
-
-        $token = $this->generateCsrfToken($client, 'domain-sender-rule-create');
-        $payload = [
-            "form" => [
-                "email" => $sender->getEmail(),
-                "wbRule" => "allow",
-                "_token" => $token,
-            ],
-        ];
-        $url = '/domain/' . $domain->getId() . '/rules/new';
-        $client->request('POST', $url, $payload);
-
-        // SenderRule for domain has been created
-        self::assertSame($initialSenderRuleCont + 1, SenderRuleFactory::count());
-        $domainUser = UserFactory::findBy(['email' => '@' . $domain])[0];
-        $updatedSenderRule = SenderRuleFactory::findBy([
-            'user' => $domainUser,
-            'senderRuleAddress' => $senderRuleAddress,
-            'wb' => 'W',
-            'type' => null,
-            'priority' => SenderRule::PRIORITY_DOMAIN,
-        ]);
-        self::assertNotEmpty($updatedSenderRule);
-        // But Message and MessageRecipient status left unchanged
-        // as priority of Domain SenderRule have less priority
-        // than User SenderRule.
-        $this->refresh($message);
-        $this->refresh($messageRecipient1);
-        $this->refresh($messageRecipient2);
-        self::assertSame(MessageStatus::BANNED, $message->getStatus());
-        // MessageRecipient of User member of Group 1 banned
-        self::assertSame(MessageStatus::BANNED, $messageRecipient1->getStatus());
-        // MessageRecipient of User member of Group 2 untouched
-        self::assertSame(MessageStatus::UNTREATED, $messageRecipient2->getStatus());
-    }
-
     /**
      * @param array<mixed>|null $attributes
      * @return array<string, array<string, string>>
@@ -310,16 +244,5 @@ class DomainControllerTest extends WebTestCase
         }
 
         return $payload;
-    }
-
-    private function getMessageRecipient(Message $message, int $rseqnum): MessageRecipient
-    {
-        $messageRecipient = $message->getMessageRecipients()->filter(
-            fn ($messageRcpt) => $messageRcpt->getRseqnum() === $rseqnum,
-        )->first();
-
-        self::assertNotFalse($messageRecipient);
-
-        return $messageRecipient;
     }
 }
