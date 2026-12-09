@@ -1,0 +1,17 @@
+.env
+.env.local
+.env.local.php
+.env.*.local
+.env.test
+config/secrets/prod/prod.decrypt.private.php
+vendor/
+node_modules/
+var/*
+!var/.keep
+public/files/*
+!public/files/.keep
+public/build/
+public/bundles/
+coverage/
+test-results/
+.phpunit.result.cache

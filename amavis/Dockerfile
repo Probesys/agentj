@@ -38,6 +38,7 @@ COPY amavisd.patch /root/amavisd.patch
 RUN cd /usr/share/perl5/Amavis && patch -p1 < /root/amavisd.patch
 
 COPY conf/spamassassin/local.cf /etc/mail/spamassassin/local.cf
+COPY conf/spamassassin/authres/ /opt/agentj-authres/
 RUN /usr/bin/sa-update
 
 COPY conf/supervisor/supervisord.conf /etc/supervisord.conf

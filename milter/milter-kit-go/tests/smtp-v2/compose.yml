@@ -1,0 +1,61 @@
+services:
+  keys:
+    image: php:8.4-cli
+    command: ["php", "/keys.php"]
+    volumes:
+      - keys:/keys
+      - ./keys.php:/keys.php:ro
+
+  policy:
+    build:
+      context: ../../../..
+      dockerfile: milter/milter-kit-php/Dockerfile
+    entrypoint: ["php", "/sdk/bin/worker.php"]
+    command: ["/worker.json", "/mime-policy.php"]
+    healthcheck:
+      test: ["CMD", "php", "/sdk/bin/health.php", "/run/milter-kit-go/policy.sock"]
+      interval: 1s
+      timeout: 1s
+      retries: 10
+    volumes:
+      - ./worker.json:/worker.json:ro
+      - ./mime-policy.php:/mime-policy.php:ro
+      - sockets:/run/milter-kit-go
+      - source:/source:ro
+
+  milter:
+    build:
+      context: ../../../..
+      dockerfile: milter/milter-kit-go/Dockerfile
+    command: ["serve", "-config", "/etc/milter.yaml"]
+    volumes:
+      - sockets:/run/milter-kit-go
+      - source:/source
+      - keys:/keys:ro
+      - ./milter.yaml:/etc/milter.yaml:ro
+    depends_on:
+      keys:
+        condition: service_completed_successfully
+      policy:
+        condition: service_healthy
+
+  postfix:
+    build:
+      context: ../..
+      dockerfile: tests/postfix/postfix.Dockerfile
+    depends_on: [milter]
+
+  smtp-test:
+    build:
+      context: ../..
+      dockerfile: tests/postfix/client.Dockerfile
+    entrypoint: ["python", "/verify_v2.py"]
+    volumes:
+      - ./verify.py:/verify_v2.py:ro
+      - keys:/keys:ro
+    depends_on: [postfix]
+
+volumes:
+  sockets:
+  source:
+  keys:

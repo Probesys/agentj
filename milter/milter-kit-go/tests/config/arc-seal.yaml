@@ -1,0 +1,17 @@
+# ARC uses local authentication evidence captured before any mutation.
+listeners:
+  local_arc:
+    listen: unix:/run/milter-kit-go/milter.sock
+    pipeline: [authentication, dkim-sign, arc-seal]
+    authentication:
+      authserv_id: mx.example.org
+    spool:
+      directory: /run/milter-kit-go/source
+    dkim_sign:
+      domain: example.org
+      selector: mail
+      private_key: /etc/milter-kit-go/dkim.pem
+    arc_seal:
+      domain: example.org
+      selector: arc
+      private_key: /etc/milter-kit-go/arc.pem

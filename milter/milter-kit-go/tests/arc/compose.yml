@@ -1,0 +1,31 @@
+# Overlay on smtp-v2; fixture paths are relative to its base directory.
+services:
+  dns:
+    build:
+      context: ../..
+      dockerfile: tests/postfix/client.Dockerfile
+    user: "0:0"
+    entrypoint: ["python", "/local_dns.py"]
+    volumes:
+      - ../smtp-chain/dns.py:/local_dns.py:ro
+      - keys:/keys:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import dns.query,dns.message; assert dns.query.udp(dns.message.make_query('_dmarc.example.test','TXT'),'127.0.0.1',timeout=1).answer"]
+      interval: 1s
+      timeout: 2s
+      retries: 10
+    depends_on:
+      keys:
+        condition: service_completed_successfully
+
+  milter:
+    entrypoint: ["sh", "/resolver.sh"]
+    volumes:
+      - ../arc/milter.yaml:/etc/milter.yaml:ro
+      - ../smtp-chain/resolver.sh:/resolver.sh:ro
+    depends_on:
+      dns:
+        condition: service_healthy
+
+  smtp-test:
+    user: "0:0" # private key is ephemeral test material for the upstream ARC set

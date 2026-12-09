@@ -98,3 +98,16 @@ EXPOSE 9000
 
 ENTRYPOINT [ "/entrypoint.sh" ]
 CMD ["supervisord", "-c", "/etc/supervisord.conf"]
+
+FROM run AS milter-demo
+
+RUN apt-get update -q && \
+    apt-get install -y --no-install-recommends php8.4-mailparse && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY --from=milter_php autoload.php /opt/milter-kit-php/
+COPY --from=milter_php src/ /opt/milter-kit-php/src/
+COPY --chown=www-data:www-data milter-demo/MilterWorkerCommand.php src/Command/
+COPY --chown=www-data:www-data milter-demo/DemoPolicy.php src/Milter/
+
+FROM run AS production

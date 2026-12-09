@@ -1,0 +1,8 @@
+listeners:
+  signing:
+    listen: unix:/run/milter-kit-go/signing-only.sock
+    pipeline: [dkim-sign]
+    dkim_sign:
+      domain: example.org
+      selector: mail
+      private_key: /etc/milter-kit-go/dkim.pem

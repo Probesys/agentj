@@ -1,0 +1,11 @@
+listeners:
+  before_amavis:
+    listen: tcp:0.0.0.0:9999
+    pipeline: [authentication]
+    authentication:
+      authserv_id: auth.example.test
+      enforce_dmarc: true
+      timeout_milliseconds: 3000
+    limits:
+      message_bytes: 1048576
+      connections: 32

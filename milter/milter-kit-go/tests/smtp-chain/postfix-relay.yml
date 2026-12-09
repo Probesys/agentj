@@ -1,0 +1,16 @@
+# Replace only the intermediary; retain identical admission/trust restrictions.
+services:
+  amavis:
+    build:
+      dockerfile: tests/postfix/postfix.Dockerfile
+    environment:
+      TEST_RELAY_ONLY: "1"
+      TEST_RELAYHOST: "[reinjection]:25"
+    healthcheck:
+      test: ["CMD", "postfix", "status"]
+  postfix:
+    environment:
+      TEST_CONTENT_FILTER: "smtp:[amavis]:25"
+  smtp-test:
+    environment:
+      TEST_INTERMEDIARY: "postfix"
