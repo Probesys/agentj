@@ -1,0 +1,22 @@
+listeners:
+  final:
+    listen: tcp:0.0.0.0:9999
+    pipeline: [external-policy, dkim-sign]
+    limits:
+      message_bytes: 1048576
+      connections: 8
+    external_policy:
+      version: 2
+      socket: /run/milter-kit-go/policy.sock
+      timeout_milliseconds: 2000
+      concurrency: 2
+      pool_connections: 1
+      idle_timeout_milliseconds: 10000
+    spool:
+      directory: /source
+      bytes: 4194304
+      files: 8
+    dkim_sign:
+      domain: example.test
+      selector: mail
+      private_key: /keys/dkim.pem

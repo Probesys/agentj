@@ -1,0 +1,9 @@
+listeners:
+  policy:
+    listen: unix:/run/milter-kit-go/milter.sock
+    pipeline: [external-policy]
+    external_policy:
+      version: 2
+      socket: /run/milter-kit-go/policy.sock
+    spool:
+      directory: /run/milter-kit-go/source

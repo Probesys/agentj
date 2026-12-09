@@ -1,0 +1,27 @@
+listeners:
+  before_amavis:
+    listen: tcp:@INGRESS_IPV4@:9999
+    pipeline: [authentication]
+    authentication:
+      authserv_id: auth.example.test
+      enforce_dmarc: true
+      timeout_milliseconds: 3000
+
+  after_amavis:
+    listen: tcp:@SIGNING_IPV4@:9999
+    pipeline: [trusted-authentication, external-policy, dkim-sign]
+    trusted_authentication:
+      authserv_id: auth.example.test
+      peers: ["@AMAVIS_IPV4@/32"]
+      timeout_milliseconds: 3000
+    external_policy:
+      version: 2
+      socket: /run/milter-kit-go/policy.sock
+      timeout_milliseconds: 3000
+    spool:
+      directory: /source
+    dkim_sign:
+      mode: on-policy-change
+      domain: example.test
+      selector: mail
+      private_key: /keys/dkim.pem

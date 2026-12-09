@@ -1,0 +1,232 @@
+name: agentj-milter-poc
+
+# These credentials are for this loopback-only demo.
+x-demo-database: &demo_database
+  DB_HOST: db
+  DB_NAME: &demo_db_name agentj
+  DB_USER: &demo_db_user agentj
+  DB_PASSWORD: &demo_db_password agentj-demo
+
+services:
+  db:
+    image: &mariadb_image mariadb:11.4
+    environment:
+      MARIADB_DATABASE: *demo_db_name
+      MARIADB_USER: *demo_db_user
+      MARIADB_PASSWORD: *demo_db_password
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 12
+
+  app:
+    image: &app_image agentj-milter-app:local
+    build:
+      context: ./app
+      target: milter-demo
+      additional_contexts:
+        milter_php: ./milter/milter-kit-php
+    environment: &app_environment
+      <<: *demo_database
+      VERSION: poc-milter
+      SF_APP_ENV: prod
+      SF_APP_SECRET: agentj-milter-local-demo
+      SF_TOKEN_ENCRYPTION_IV: "0011223344556677"
+      SF_TOKEN_ENCRYPTION_SALT: "ZGVtby1vbmx5LWFnZW50ai1taWx0ZXItbG9jYWwta2V5"
+      APP_URL: http://127.0.0.1:${MILTER_DEMO_APP_PORT:-18090}
+      PROXY_PORT: ${MILTER_DEMO_APP_PORT:-18090}
+      DEFAULT_LOCALE: fr
+      TZ: UTC
+      SMTP_FROM: no-reply@agentj.test
+      SUPER_ADMIN_USERNAME: admin
+      SUPER_ADMIN_PASSWORD: agentj-demo
+    ports:
+      - "127.0.0.1:${MILTER_DEMO_APP_PORT:-18090}:80"
+    volumes:
+      - var:/var/www/agentj/var
+      - files:/var/www/agentj/public/files
+      - sa_learn:/var/www/agentj/sa_learn
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/healthy.txt"]
+      interval: 5s
+      retries: 30
+
+  demo-data:
+    image: *mariadb_image
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - exec mariadb -h "$$DB_HOST" -u "$$DB_USER" -p"$$DB_PASSWORD" "$$DB_NAME" < /demo.sql
+    environment: *demo_database
+    volumes:
+      - ./milter/demo.sql:/demo.sql:ro
+    depends_on:
+      app:
+        condition: service_healthy
+
+  smtp:
+    image: agentj-milter-smtp:local
+    build:
+      context: ./smtp
+    entrypoint: ["/bin/sh", "/milter-smtp.sh"]
+    environment:
+      <<: *demo_database
+      MAIL_CONFIG: /etc/postfix-in
+      DOMAIN: &demo_mail_host mx.agentj.test
+      MILTER_AMAVIS_PEER: 172.30.75.10
+    ports:
+      - "127.0.0.1:${MILTER_DEMO_SMTP_PORT:-11025}:25"
+    volumes:
+      - postqueue:/var/spool/postfix
+      - ./milter/smtp.sh:/milter-smtp.sh:ro
+    networks:
+      default:
+        ipv4_address: &milter_postfix_ipv4 172.30.75.11
+    depends_on:
+      demo-data:
+        condition: service_completed_successfully
+      amavis:
+        condition: service_healthy
+
+  amavis:
+    image: agentj-milter-amavis:local
+    build:
+      context: ./amavis
+    environment:
+      <<: *demo_database
+      AMAVIS_CONF: amavisd.conf
+      DOMAIN: *demo_mail_host
+      CLAMAV_TCPADDRESS: clamav
+      CLAMAV_TCPPORT: "3310"
+      MILTER_AUTH_POSTFIX_IP: *milter_postfix_ipv4
+    volumes:
+      - amavis_in:/var/lib/amavis/
+      - sa_learn:/sa_learn
+    networks:
+      default:
+        ipv4_address: 172.30.75.10
+    depends_on:
+      db:
+        condition: service_healthy
+      clamav:
+        condition: service_healthy
+
+  clamav:
+    image: clamav/clamav:1.5
+    user: clamav
+    entrypoint: /init-unprivileged
+
+  milter-init:
+    image: *app_image
+    pull_policy: never
+    network_mode: none
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        chown 33:33 /source /run/milter-kit-go
+        chmod 0700 /source /run/milter-kit-go
+        if [ ! -s /keys/dkim.pem ]; then
+            umask 077
+            openssl genrsa -out /keys/dkim.pem.tmp 2048
+            chown 33:33 /keys/dkim.pem.tmp
+            chmod 0400 /keys/dkim.pem.tmp
+            mv /keys/dkim.pem.tmp /keys/dkim.pem
+        fi
+    volumes:
+      - milter-source:/source
+      - milter-runtime:/run/milter-kit-go
+      - milter-keys:/keys
+    depends_on:
+      app:
+        condition: service_started
+
+  milter-policy:
+    image: *app_image
+    pull_policy: never
+    environment: *app_environment
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        /setup-env.sh
+        exec setpriv --reuid=33 --regid=33 --clear-groups php bin/console agentj:milter:worker
+    stop_grace_period: 20s
+    volumes:
+      - milter-source:/source:ro
+      - milter-runtime:/run/milter-kit-go
+    depends_on:
+      app:
+        condition: service_healthy
+      milter-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "php", "-r", "$$s = @stream_socket_client('unix:///run/milter-kit-go/policy.sock'); exit($$s === false ? 1 : 0);"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+
+  milter:
+    image: agentj-milter-go:local
+    build:
+      context: .
+      dockerfile: milter/milter-kit-go/Dockerfile
+    command: ["serve", "-config", "/etc/milter.yaml"]
+    user: "33:33"
+    # Both Milter endpoints bind to loopback in the smtp container's namespace.
+    network_mode: service:smtp
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD", "bash", "-ec", ": >/dev/tcp/127.0.0.1/9998; : >/dev/tcp/127.0.0.1/9999"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+    depends_on:
+      smtp:
+        condition: service_started
+        restart: true
+      milter-policy:
+        condition: service_healthy
+    volumes:
+      - ./milter/milter.yaml:/etc/milter.yaml:ro
+      - milter-source:/source
+      - milter-runtime:/run/milter-kit-go:ro
+      - milter-keys:/keys:ro
+
+  mailpit:
+    image: axllent/mailpit:v1.22
+    ports:
+      - "127.0.0.1:${MILTER_DEMO_MAILPIT_PORT:-18025}:8025"
+    environment:
+      - TZ
+      - MP_DATABASE=/data/mailpit.db
+    volumes:
+      - mailpit_data:/data
+    networks:
+      default:
+        aliases:
+          - mailpit.test
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.75.0/24
+
+volumes:
+  db:
+  var:
+  files:
+  sa_learn:
+  postqueue:
+  amavis_in:
+  milter-source:
+  milter-runtime:
+  milter-keys:
+  mailpit_data:

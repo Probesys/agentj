@@ -1,0 +1,10 @@
+{
+  "socket": "/run/milter-kit-go/policy.sock",
+  "source": "/source",
+  "workers": 2,
+  "requestSeconds": 3,
+  "idleSeconds": 5,
+  "maxExchanges": 100,
+  "maxRequests": 1000,
+  "graceSeconds": 5
+}
