@@ -1,0 +1,16 @@
+{
+  "request": {"version":2,"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","type":"evaluate","context":{},"message":{"sender":"","recipients":[],"headers":[],"leading_space":true},"source":{"size":2,"body_offset":2}},
+  "results": [
+    {"version":2,"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","type":"result","decision":"continue","mutations":[],"patches":[],"payload_bytes":0},
+    {"version":2,"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","type":"result","decision":"accept","mutations":[],"patches":[],"payload_bytes":0},
+    {"version":2,"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","type":"result","decision":"reject","mutations":[],"patches":[],"payload_bytes":0},
+    {"version":2,"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","type":"result","decision":"tempfail","mutations":[],"patches":[],"payload_bytes":0},
+    {"version":2,"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","type":"result","decision":"discard","mutations":[],"patches":[],"payload_bytes":0}
+  ],
+  "invalid_results": [
+    "{\"version\":2,\"version\":2}",
+    "{\"version\":2,\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"type\":\"result\",\"decision\":\"continue\",\"mutations\":null,\"patches\":[],\"payload_bytes\":0}",
+    "{\"version\":2,\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"type\":\"result\",\"decision\":\"continue\",\"mutations\":[],\"patches\":[],\"payload_bytes\":0,\"unknown\":true}",
+    "{\"version\":1,\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"type\":\"result\",\"decision\":\"continue\",\"mutations\":[],\"patches\":[],\"payload_bytes\":0}"
+  ]
+}

@@ -20,6 +20,17 @@ sed -i "s/\$DB_USER/$DB_USER/g" /etc/mail/spamassassin/local.cf
 sed -i "s/\$DB_HOST/$DB_HOST/g" /etc/mail/spamassassin/local.cf
 sed -i "s/\$DB_PASSWORD/$DB_PASSWORD/g" /etc/mail/spamassassin/local.cf
 
+if [[ -n ${MILTER_AUTH_POSTFIX_IP:-} ]]; then
+    if [[ $AMAVIS_CONF != amavisd.conf ]]; then
+        echo 'MILTER_AUTH_POSTFIX_IP requires the inbound Amavis configuration' >&2
+        exit 1
+    fi
+    # AuthRes replaces the independent DNS checks on this inbound instance.
+    sa_dir=/etc/mail/spamassassin
+    sed -i -E '/^[[:space:]]*loadplugin[[:space:]]+Mail::SpamAssassin::Plugin::(SPF|DKIM|DMARC)([[:space:]]|$)/d' "$sa_dir"/*.pre
+    install -m 0644 /opt/agentj-authres/agentj-authres.{pre,cf} "$sa_dir/"
+fi
+
 echo "$DOMAIN" > /etc/mailname
 chmod 644 /etc/$AMAVIS_CONF
 if [ ! -d /var/run/amavis ]

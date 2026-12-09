@@ -1,0 +1,48 @@
+# Add after smtp-chain/compose.yml. Replace the auth service with a second socket
+# on the same process, while keeping the signing socket on its private network.
+services:
+  auth:
+    profiles: [separate-auth]
+  milter:
+    networks:
+      milter-ingress:
+        aliases: [milter-auth]
+      signing:
+        aliases: [milter-signing]
+    environment:
+      TEST_BIND_INTERFACES: "1"
+    volumes:
+      - ../smtp-chain/urlmilter.yaml.in:/etc/milter.yaml:ro
+  postfix:
+    networks: [milter-ingress]
+    environment:
+      TEST_MILTER_ENDPOINT: "milter-auth:9999"
+    depends_on: !override
+      milter:
+        condition: service_started
+      amavis:
+        condition: service_healthy
+  postfix-after:
+    environment:
+      TEST_MILTER_ENDPOINT: "milter-signing:9999"
+      TEST_SMTP_PORT: "10025"
+  amavis:
+    environment:
+      TEST_REINJECTION_PORT: "10025"
+  trusted-probe:
+    environment:
+      TEST_REINJECTION_PORT: "10025"
+  policy:
+    command: ["/worker.json", "/append-marker.php"]
+    volumes:
+      - ../smtp-chain/append-marker.php:/append-marker.php:ro
+  smtp-test:
+    environment:
+      TEST_REINJECTION_PORT: "10025"
+    entrypoint: ["python", "/verify-marker.py"]
+    volumes:
+      - ../smtp-chain/verify-marker.py:/verify-marker.py:ro
+
+networks:
+  milter-ingress:
+    internal: true

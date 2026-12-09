@@ -1,0 +1,34 @@
+services:
+  runtime-init:
+    image: php:8.4-cli
+    entrypoint: ["php", "/init.php"]
+    volumes:
+      - ../deployment/init.php:/init.php:ro
+      - sockets:/run/milter-kit-go
+      - source:/source
+      - keys:/keys
+    depends_on:
+      keys:
+        condition: service_completed_successfully
+  policy:
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 384m
+    pids_limit: 16
+    tmpfs: ["/tmp:size=64m,mode=0700,uid=10001,gid=10001"]
+    depends_on:
+      runtime-init:
+        condition: service_completed_successfully
+  milter:
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 64
+    tmpfs: ["/tmp:size=16m,mode=0700,uid=10001,gid=10001"]
+    depends_on:
+      runtime-init:
+        condition: service_completed_successfully

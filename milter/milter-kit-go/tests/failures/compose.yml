@@ -1,0 +1,36 @@
+services:
+  proxy:
+    build:
+      context: ../..
+      dockerfile: tests/postfix/client.Dockerfile
+    networks: [signing]
+    user: "0:0"
+    entrypoint: ["python", "/proxy.py"]
+    volumes:
+      - ../failures/proxy.py:/proxy.py:ro
+    depends_on: [milter]
+  postfix:
+    volumes:
+      - queue-in:/var/spool/postfix
+  amavis:
+    volumes:
+      - queue-relay:/var/spool/postfix
+  postfix-after:
+    environment:
+      TEST_MILTER_ENDPOINT: "proxy:9998"
+    depends_on: [proxy]
+    volumes:
+      - queue-out:/var/spool/postfix
+  smtp-test:
+    entrypoint: ["python", "/recovery.py"]
+    volumes:
+      - ../failures/client.py:/recovery.py:ro
+volumes:
+  queue-in:
+  queue-relay:
+  queue-out:
+  source:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=8m,mode=0700

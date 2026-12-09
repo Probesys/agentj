@@ -1,0 +1,112 @@
+# Overlay on tests/smtp-v2/compose.yml. All relative paths use that base directory.
+services:
+  dns:
+    networks: [default, signing]
+    cpus: 0.5
+    mem_limit: 128m
+    build:
+      context: ../..
+      dockerfile: tests/postfix/client.Dockerfile
+    user: "0:0"
+    entrypoint: ["python", "/local_dns.py"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import dns.query,dns.message; r=dns.query.udp(dns.message.make_query('_dmarc.example.test','TXT'),'127.0.0.1',timeout=1); assert r.answer"]
+      interval: 1s
+      timeout: 2s
+      retries: 10
+    volumes:
+      - ../smtp-chain/dns.py:/local_dns.py:ro
+      - keys:/keys:ro
+    depends_on:
+      keys:
+        condition: service_completed_successfully
+
+  auth:
+    cpus: 1.0
+    mem_limit: 256m
+    build:
+      context: ../../../..
+      dockerfile: milter/milter-kit-go/Dockerfile
+    entrypoint: ["sh", "/resolver.sh"]
+    command: ["serve", "-config", "/auth.yaml"]
+    volumes:
+      - ../smtp-chain/auth.yaml:/auth.yaml:ro
+      - ../smtp-chain/resolver.sh:/resolver.sh:ro
+    depends_on:
+      dns:
+        condition: service_healthy
+
+  amavis:
+    networks:
+      filtering: {}
+      signing:
+        aliases: [amavis-relay]
+    cpus: 1.0
+    mem_limit: 512m
+    build:
+      context: ../..
+      dockerfile: tests/smtp-chain/amavis.Dockerfile
+    healthcheck:
+      test: ["CMD", "perl", "-MIO::Socket::INET", "-e", "exit(IO::Socket::INET->new(PeerAddr=>'127.0.0.1:10024',Timeout=>1) ? 0 : 1)"]
+      interval: 1s
+      timeout: 2s
+      retries: 30
+    depends_on: [postfix-after]
+
+  postfix-after:
+    networks:
+      default: {}
+      signing:
+        aliases: [reinjection]
+    environment:
+      TEST_REINJECTION_PEER: "amavis-relay"
+    cpus: 1.0
+    mem_limit: 256m
+    build:
+      context: ../..
+      dockerfile: tests/postfix/postfix.Dockerfile
+    depends_on: [milter]
+
+  milter:
+    networks: [signing]
+    entrypoint: ["sh", "/start-final.sh"]
+    depends_on:
+      dns:
+        condition: service_healthy
+    volumes:
+      - ../smtp-chain/milter.yaml.in:/etc/milter.yaml:ro
+      - ../smtp-chain/start-final.sh:/start-final.sh:ro
+      - ../smtp-chain/peer-ip.sh:/peer-ip.sh:ro
+      - ../smtp-chain/resolver.sh:/resolver.sh:ro
+
+  trusted-probe:
+    build:
+      context: ../..
+      dockerfile: tests/postfix/client.Dockerfile
+    network_mode: "service:amavis"
+    entrypoint: ["python", "/trust_probe.py"]
+    volumes:
+      - ../smtp-chain/trust_probe.py:/trust_probe.py:ro
+
+  postfix:
+    networks: [default, filtering]
+    environment:
+      TEST_MILTER_ENDPOINT: "auth:9999"
+      TEST_CONTENT_FILTER: "smtp:[amavis]:10024"
+    depends_on:
+      auth:
+        condition: service_started
+      amavis:
+        condition: service_healthy
+
+  smtp-test:
+    user: "0:0" # ephemeral fixture private key for signing originals
+    volumes:
+      - ../smtp-chain/chain.py:/chain.py:ro
+      - ../smtp-chain/trust_probe.py:/trust_probe.py:ro
+
+networks:
+  filtering:
+    internal: true
+  signing:
+    internal: true

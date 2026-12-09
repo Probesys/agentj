@@ -1,0 +1,21 @@
+# Use Amavis's actual SMTP source address and a private reinjection listener.
+listeners:
+  after_amavis:
+    listen: unix:/run/milter-kit-go/signing.sock
+    pipeline: [trusted-authentication, external-policy, dkim-sign, arc-seal]
+    trusted_authentication:
+      authserv_id: mx.example.org
+      peers: [192.0.2.7/32]
+    external_policy:
+      version: 2
+      socket: /run/milter-kit-go/policy.sock
+    spool:
+      directory: /run/milter-kit-go/source
+    dkim_sign:
+      domain: example.org
+      selector: mail
+      private_key: /etc/milter-kit-go/dkim.pem
+    arc_seal:
+      domain: example.org
+      selector: arc
+      private_key: /etc/milter-kit-go/arc.pem

@@ -1,0 +1,24 @@
+listeners:
+  before_amavis:
+    listen: tcp:127.0.0.1:9998
+    pipeline: [authentication]
+    authentication:
+      authserv_id: milter.agentj.test
+      enforce_dmarc: false
+
+  after_amavis:
+    listen: tcp:127.0.0.1:9999
+    pipeline: [trusted-authentication, external-policy, dkim-sign]
+    trusted_authentication:
+      authserv_id: milter.agentj.test
+      peers: [127.0.0.1/32]
+    external_policy:
+      socket: /run/milter-kit-go/policy.sock
+      timeout_milliseconds: 12000
+    spool:
+      directory: /source
+    dkim_sign:
+      mode: on-policy-change
+      domain: agentj.test
+      selector: demo
+      private_key: /keys/dkim.pem

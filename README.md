@@ -28,3 +28,5 @@ AgentJ is a [Probesys](https://www.probesys.coop) project, made available under 
 ## Documentation
 
 [Read the documentation.](docs/README.md)
+
+[Run the local Milter proof of concept.](milter/README.md)
