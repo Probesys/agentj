@@ -8,6 +8,7 @@ use App\Entity\User;
 use App\Repository\RuleAddressRepository;
 use App\Repository\SenderRuleRepository;
 use App\Repository\UserRepository;
+use App\Util\Email;
 use Doctrine\ORM\EntityManagerInterface;
 
 class SenderRuleService
@@ -18,6 +19,7 @@ class SenderRuleService
         private SenderRuleRepository $senderRuleRepository,
         private UserRepository $userRepository,
         private EntityManagerInterface $entityManager,
+        private MessageService $messageService,
     ) {
     }
 
@@ -103,10 +105,17 @@ class SenderRuleService
                     priority: SenderRule::PRIORITY_DOMAIN,
                     flush: false,
                 );
+
                 $importedAddresses[$normalizedAddress] = true;
             }
 
             $this->entityManager->flush();
+
+            foreach (array_keys($importedAddresses) as $emailAddress) {
+                if (Email::validate($emailAddress)) {
+                    $this->messageService->reprocessMessagesForDomain($domain, $emailAddress);
+                }
+            }
         } finally {
             fclose($handle);
         }

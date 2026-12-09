@@ -2,6 +2,7 @@
 
 namespace App\Tests\Factory;
 
+use App\Amavis\MessageStatus;
 use App\Entity\MessageRecipient;
 use DateTimeImmutable;
 
@@ -19,7 +20,7 @@ final class MessageRecipientFactory extends BaseMessageRecipientFactory
     public function amavisRelease(
         ?DateTimeImmutable $amavisReleaseStartedAt = null,
         ?DateTimeImmutable $amavisReleaseEndedAt = null,
-    ): self {
+    ): static {
         $releaseStart = $amavisReleaseStartedAt ?:
             new DateTimeImmutable()->modify('-1 minutes');
         $releaseEnd = $amavisReleaseEndedAt ?:
@@ -29,5 +30,35 @@ final class MessageRecipientFactory extends BaseMessageRecipientFactory
             'amavisReleaseStartedAt' => $releaseStart,
             'amavisReleaseEndedAt' => $releaseEnd,
         ]);
+    }
+
+    public function untreated(): static
+    {
+        return $this->with(['status' => MessageStatus::UNTREATED]);
+    }
+
+    public function authorized(): static
+    {
+        return $this->with(['status' => MessageStatus::AUTHORIZED]);
+    }
+
+    public function restored(): static
+    {
+        return $this->with(['status' => MessageStatus::RESTORED]);
+    }
+
+    public function banned(): static
+    {
+        return $this->with(['status' => MessageStatus::BANNED]);
+    }
+
+    public function virus(): static
+    {
+        return $this->with(['status' => MessageStatus::VIRUS]);
+    }
+
+    public function spamLevel(float $level): static
+    {
+        return $this->with(['bspamLevel' => $level]);
     }
 }

@@ -2,7 +2,9 @@
 
 namespace App\Tests\Factory;
 
+use App\Entity\Group;
 use App\Entity\SenderRule;
+use App\Entity\User;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
@@ -55,5 +57,71 @@ final class SenderRuleFactory extends PersistentObjectFactory
 
             return $rule;
         });
+    }
+
+    public function allow(User $recipient, string $senderEmail): self
+    {
+        $senderRuleAddress = RuleAddressFactory::findOrCreate([
+            'priority' => 6,
+            'email' => $senderEmail,
+        ]);
+
+        return $this->with([
+            'user' => $recipient,
+            'senderRuleAddress' => $senderRuleAddress,
+            'wb' => 'allow',
+        ]);
+    }
+
+    public function accept(User $recipient, string $senderEmail): self
+    {
+        $senderRuleAddress = RuleAddressFactory::findOrCreate([
+            'priority' => 6,
+            'email' => $senderEmail,
+        ]);
+
+        return $this->with([
+            'user' => $recipient,
+            'senderRuleAddress' => $senderRuleAddress,
+            'wb' => 'accept',
+        ]);
+    }
+
+    public function block(User $recipient, string $senderEmail): self
+    {
+        $senderRuleAddress = RuleAddressFactory::findOrCreate([
+            'priority' => 6,
+            'email' => $senderEmail,
+        ]);
+
+        return $this->with([
+            'user' => $recipient,
+            'senderRuleAddress' => $senderRuleAddress,
+            'wb' => 'block',
+        ]);
+    }
+
+    /**
+     * @param 'user'|'group'|'groupOverride'|'domain' $type
+     */
+    public function priority(string $type): self
+    {
+        $priority = match ($type) {
+            'user' => SenderRule::PRIORITY_USER,
+            'group' => SenderRule::PRIORITY_GROUP,
+            'groupOverride' => SenderRule::PRIORITY_GROUP_OVERRIDE,
+            'domain' => SenderRule::PRIORITY_DOMAIN,
+        };
+
+        return $this->with([
+            'priority' => $priority,
+        ]);
+    }
+
+    public function withGroup(Group $group): self
+    {
+        return $this->with([
+            'group' => $group,
+        ]);
     }
 }

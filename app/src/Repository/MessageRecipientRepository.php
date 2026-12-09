@@ -6,6 +6,7 @@ use App\Amavis\ContentType;
 use App\Amavis\DeliveryStatus;
 use App\Amavis\MessageStatus;
 use App\Entity\Domain;
+use App\Entity\Group;
 use App\Entity\MessageRecipient;
 use App\Entity\Message;
 use App\Entity\User;

@@ -187,27 +187,37 @@ class SenderRuleRepository extends BaseRepository
     }
 
     /**
-     * Only fetch the authorization decision, without hydrating rules.
+     * Return whether the senderEmail is authorized by the recipient email.
+     *
+     * @see self::getApplicableSenderRule
+     */
+    public function isSenderAuthorizedByRecipient(string $senderEmail, string $recipientEmail): bool
+    {
+        $rule = $this->getApplicableSenderRule($senderEmail, $recipientEmail);
+        return $rule !== null && !in_array($rule, ['block', 'enabled', 'none'], true);
+    }
+
+    /**
+     * Only fetch the applicable SenderRule for the recipient, without hydrating rules.
      * Preserve the Amavis order: recipient specificity (users.priority), then
      * rule priority, then sender address specificity.
      *
      * @param string $senderEmail Sender address to match against the rules.
-     * @param Address $recipient Recipient address to match against the rules.
-     * @return bool
+     * @param string $recipientEmail Recipient address to match against the rules.
      */
-    public function isSenderAuthorizedByRecipient(string $senderEmail, Address $recipient): bool
+    public function getApplicableSenderRule(string $senderEmail, string $recipientEmail): ?string
     {
-        $recipientAddresses = Email::getAddressLookups($recipient->getEmail());
+        $recipientAddresses = Email::getAddressLookups($recipientEmail);
         $senderAddresses = Email::getAddressLookups($senderEmail);
 
         if (!$recipientAddresses || !$senderAddresses) {
-            return false;
+            return null;
         }
 
         $wb = $this->getEntityManager()->getConnection()->executeQuery(<<<SQL
             SELECT w.wb
-            FROM users u
-            INNER JOIN wblist w ON w.rid = u.id
+            FROM wblist w
+            INNER JOIN users u ON u.id = w.rid
             INNER JOIN mailaddr s ON s.id = w.sid
             WHERE u.email IN (:recipientAddresses)
             AND s.email IN (:senderAddresses)
@@ -221,7 +231,22 @@ class SenderRuleRepository extends BaseRepository
             'senderAddresses' => DBAL\ArrayParameterType::STRING,
         ])->fetchOne();
 
-        return $wb !== false && !in_array($wb, ['B', 'N', '0', ''], true);
+        if ($wb === false) {
+            return null;
+        }
+
+        return $this->mapWb($wb);
+    }
+
+    private function mapWb(?string $wb): string
+    {
+        return match ($wb) {
+            'W', 'Y' => 'allow',
+            'B', 'N' => 'block',
+            '0' => 'enabled',
+            '' => 'none',
+            default => 'accept',
+        };
     }
 
     public function isSenderInRecipientList(string $senderEmail, Address $recipient): bool
