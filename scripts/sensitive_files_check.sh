@@ -1,10 +1,13 @@
 #!/bin/bash
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RED='\033[1;31m'
 GREEN='\033[1;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+SCRIPT_DIR="${REPO_ROOT}/scripts"
 SAFE_LIST_FILE="${SCRIPT_DIR}/safe-files.txt"
+
 PATTERNS=("*\.sql" "*\.dump*" "*\.env")
 DANGEROUS_FILES=()
 
