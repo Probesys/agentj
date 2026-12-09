@@ -1,0 +1,24 @@
+# One process, two Milter endpoints. Postfix and Amavis handle SMTP routing.
+listeners:
+  before_amavis:
+    listen: tcp:192.0.2.11:9999
+    pipeline: [authentication]
+    authentication:
+      authserv_id: mx.example.org
+      enforce_dmarc: false
+
+  after_amavis:
+    listen: tcp:192.0.2.21:9999
+    pipeline: [trusted-authentication, external-policy, dkim-sign]
+    trusted_authentication:
+      authserv_id: mx.example.org
+      peers: [192.0.2.20/32] # Amavis's SMTP source address as seen by Postfix.
+    external_policy:
+      version: 2
+      socket: /run/milter-kit-go/policy.sock
+    spool:
+      directory: /source
+    dkim_sign:
+      domain: example.org
+      selector: mail
+      private_key: /keys/dkim.pem

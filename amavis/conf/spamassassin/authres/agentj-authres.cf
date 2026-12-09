@@ -1,0 +1,35 @@
+# Go appends its result below the Received header. The LMTP ACL admits only
+# the Postfix peer running Go, which strips any claim to this authserv-id.
+authres_networks all
+authres_trusted_authserv milter.agentj.test
+
+header SPF_PASS      eval:check_authres_result('spf', 'pass')
+header SPF_NEUTRAL   eval:check_authres_result('spf', 'neutral')
+header SPF_FAIL      eval:check_authres_result('spf', 'fail')
+header SPF_SOFTFAIL  eval:check_authres_result('spf', 'softfail')
+tflags SPF_PASS nice
+score SPF_PASS -0.001
+score SPF_NEUTRAL 0.001
+# SPF_FAIL and SPF_SOFTFAIL retain their scores from local.cf.
+
+header DKIM_SIGNED exists:DKIM-Signature
+header DKIM_VALID eval:check_authres_result('dkim', 'pass')
+header __AGENTJ_DKIM_FAIL eval:check_authres_result('dkim', 'fail')
+header __AGENTJ_DKIM_PERMERROR eval:check_authres_result('dkim', 'permerror')
+meta DKIM_INVALID !DKIM_VALID && (__AGENTJ_DKIM_FAIL || __AGENTJ_DKIM_PERMERROR)
+tflags DKIM_VALID nice
+score DKIM_SIGNED 0.1
+score DKIM_VALID -0.1
+# DKIM_INVALID retains its score from local.cf.
+
+header DMARC_PASS    eval:check_authres_result('dmarc', 'pass')
+header DMARC_REJECT  eval:check_agentj_dmarc_policy('reject')
+header DMARC_QUAR    eval:check_agentj_dmarc_policy('quarantine')
+header DMARC_NONE    eval:check_agentj_dmarc_policy('none')
+header DMARC_MISSING eval:check_authres_result('dmarc', 'none')
+tflags DMARC_PASS nice
+score DMARC_PASS -0.001
+score DMARC_REJECT 0.001 1.797 0.001 1.797
+score DMARC_QUAR 0.001 1.198 0.001 1.198
+score DMARC_NONE 0.001 0.898 0.001 0.898
+score DMARC_MISSING 0.001

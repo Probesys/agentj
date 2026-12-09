@@ -1,0 +1,7 @@
+listeners:
+  before_amavis:
+    listen: unix:/run/milter-kit-go/authentication.sock
+    pipeline: [authentication]
+    authentication:
+      authserv_id: mx.example.org
+      enforce_dmarc: false

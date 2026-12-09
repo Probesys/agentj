@@ -1,0 +1,1 @@
+loadplugin Mail::SpamAssassin::Plugin::AgentJAuthRes /opt/agentj-authres/AgentJAuthRes.pm
