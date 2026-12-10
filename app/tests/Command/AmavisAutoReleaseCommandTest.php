@@ -263,6 +263,23 @@ class AmavisAutoReleaseCommandTest extends KernelTestCase
         self::assertNotNull($restored->getAmavisReleaseStartedAt());
     }
 
+    public function testExecuteMarksRecipientsWithoutUserAsUntreated(): void
+    {
+        $domain = DomainFactory::createOne();
+        $sender = UserFactory::new()->user(DomainFactory::createOne())->create();
+        $recipient = UserFactory::new()->user($domain)->create();
+        [$addrS, $addrR] = $this->setupAddresses($sender, $recipient);
+        $messageRecipient = $this->setupMail($addrS, [$addrR], status: MessageStatus::UNRELEASED)
+            ->getMessageRecipients()->first();
+        self::assertNotFalse($messageRecipient);
+        UserFactory::repository()->remove($recipient);
+
+        self::executeCommand('agentj:auto-release-message')->assertCommandIsSuccessful();
+
+        $this->refresh($messageRecipient);
+        self::assertSame(MessageStatus::UNTREATED, $messageRecipient->getStatus());
+    }
+
     public function testExecuteProcessesEveryBatchWithoutRetryingOngoingReleases(): void
     {
         $domain = DomainFactory::createOne();
