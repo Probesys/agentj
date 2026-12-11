@@ -12,6 +12,7 @@ set -e
 echo 'Pre-commit hook'
 make lint LINTER=phpstan
 $(cat ./scripts/sql-check.sh)
+$(cat ./scripts/sensitive_files_check.sh)
 "
 
 pre_push_script="#!/usr/bin/env bash

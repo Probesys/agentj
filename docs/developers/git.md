@@ -20,6 +20,7 @@ Then, follow the normal workflow by opening a pull request.
 * pre-commit:
   * run lint with PHPStan only
   * check that no (unwanted) SQL files are staged
+  * check that no sensitive files are staged
 * pre-push:
   * run lint
   * run tests
