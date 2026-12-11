@@ -109,5 +109,6 @@ COPY --from=milter_php autoload.php /opt/milter-kit-php/
 COPY --from=milter_php src/ /opt/milter-kit-php/src/
 COPY --chown=www-data:www-data milter-demo/MilterWorkerCommand.php src/Command/
 COPY --chown=www-data:www-data milter-demo/DemoPolicy.php src/Milter/
+COPY --chown=www-data:www-data milter-demo/ProtectedLinksPolicy.php src/Milter/
 
 FROM run AS production
