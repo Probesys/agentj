@@ -43,6 +43,7 @@ services:
       SMTP_FROM: no-reply@agentj.test
       SUPER_ADMIN_USERNAME: admin
       SUPER_ADMIN_PASSWORD: agentj-demo
+      FEATURE_FLAG_LINK_PROTECTION: "true"
     ports:
       - "127.0.0.1:${MILTER_DEMO_APP_PORT:-18090}:80"
     volumes:
