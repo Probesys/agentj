@@ -28,7 +28,9 @@ final class Version20260814081035 extends AbstractMigration
             AND COLUMN_NAME = 'validate_captcha';
             SQL);
 
-        $this->skipIf($isNullable === 'YES', 'msgs.validate_captcha is already nullable.');
+        if ($isNullable === 'YES') {
+            return;
+        }
 
         $this->addSql('ALTER TABLE msgs CHANGE validate_captcha validate_captcha INT UNSIGNED DEFAULT 0');
         $this->addSql('ALTER TABLE out_msgs CHANGE validate_captcha validate_captcha INT UNSIGNED DEFAULT 0');

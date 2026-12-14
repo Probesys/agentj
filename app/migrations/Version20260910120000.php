@@ -98,7 +98,7 @@ final class Version20260910120000 extends AbstractMigration
 
     public function down(Schema $schema): void
     {
-        $this->throwIrreversibleMigrationException('The original RuleAddress casing cannot be restored.');
+        // The original RuleAddress casing cannot be restored.
     }
 
     private function abortIfInvalidAddresses(): void
