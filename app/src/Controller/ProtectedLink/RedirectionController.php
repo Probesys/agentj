@@ -37,8 +37,12 @@ class RedirectionController extends AbstractController
 
         // Redirect according to the decision
         if ($decision === RedirectDecision::ALLOW) {
+            $this->redirectionService->trackVisit($link, $decision);
+
             return $this->redirect($link->getDestination());
         } else {
+            $this->redirectionService->trackVisit($link, $decision);
+
             $domain = $this->domainRepository->findOneByDomain(
                 Email::extractDomain($link->getRecipient()),
             );

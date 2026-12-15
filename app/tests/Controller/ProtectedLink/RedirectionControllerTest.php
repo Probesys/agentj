@@ -3,6 +3,7 @@
 namespace App\Tests\Controller\ProtectedLink;
 
 use App\Enum\RedirectDecision;
+use App\Repository\ProtectedLinkVisitRepository;
 use App\Tests\Factory\ProtectedLinkFactory;
 use App\Tests\Factory\RedirectRuleFactory;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -21,6 +22,7 @@ class RedirectionControllerTest extends WebTestCase
     private KernelBrowser $client;
     private UrlGeneratorInterface $urlGenerator;
     private TranslatorInterface $translator;
+    private ProtectedLinkVisitRepository $protectedLinkVisitRepository;
 
     protected function setUp(): void
     {
@@ -29,6 +31,7 @@ class RedirectionControllerTest extends WebTestCase
         $this->client = static::createClient();
         $this->urlGenerator = $this->client->getContainer()->get(UrlGeneratorInterface::class);
         $this->translator = $this->client->getContainer()->get(TranslatorInterface::class);
+        $this->protectedLinkVisitRepository = $this->client->getContainer()->get(ProtectedLinkVisitRepository::class);
     }
 
     public function testProtectedLinkWithAllowDecisionShouldRedirect(): void
@@ -126,5 +129,95 @@ class RedirectionControllerTest extends WebTestCase
         $this->client->request(Request::METHOD_GET, $url);
 
         self::assertResponseRedirects($destionationUrl);
+    }
+
+    public function testAccessProtectedLinkAllowShouldTrackAVisit(): void
+    {
+        $protectedLink = ProtectedLinkFactory::new()->create([
+            'destination' => 'https://example.org/test/img/tux.png',
+        ]);
+        RedirectRuleFactory::new()
+            ->create([
+                'matchingPattern' => 'example.org*',
+                'decision' => RedirectDecision::ALLOW,
+            ]);
+
+        $url = $this->urlGenerator->generate('protected_link_redirect', [
+            'token' => $protectedLink->getToken(),
+        ]);
+        $this->client->request(Request::METHOD_GET, $url);
+
+        self::assertSame(
+            1,
+            $this->protectedLinkVisitRepository->getCountByCategory(RedirectDecision::ALLOW),
+        );
+        self::assertSame(
+            0,
+            $this->protectedLinkVisitRepository->getCountByCategory(RedirectDecision::WARN),
+        );
+        self::assertSame(
+            0,
+            $this->protectedLinkVisitRepository->getCountByCategory(RedirectDecision::BLOCK),
+        );
+    }
+
+    public function testAccessProtectedLinkWarnShouldTrackAVisit(): void
+    {
+        $protectedLink = ProtectedLinkFactory::new()->create([
+            'destination' => 'https://example.org/test/img/tux.png',
+        ]);
+        RedirectRuleFactory::new()
+            ->create([
+                'matchingPattern' => 'example.org*',
+                'decision' => RedirectDecision::WARN,
+            ]);
+
+        $url = $this->urlGenerator->generate('protected_link_redirect', [
+            'token' => $protectedLink->getToken(),
+        ]);
+        $this->client->request(Request::METHOD_GET, $url);
+
+        self::assertSame(
+            0,
+            $this->protectedLinkVisitRepository->getCountByCategory(RedirectDecision::ALLOW),
+        );
+        self::assertSame(
+            1,
+            $this->protectedLinkVisitRepository->getCountByCategory(RedirectDecision::WARN),
+        );
+        self::assertSame(
+            0,
+            $this->protectedLinkVisitRepository->getCountByCategory(RedirectDecision::BLOCK),
+        );
+    }
+
+    public function testAccessProtectedLinkBlockShouldTrackAVisit(): void
+    {
+        $protectedLink = ProtectedLinkFactory::new()->create([
+            'destination' => 'https://example.org/test/img/tux.png',
+        ]);
+        RedirectRuleFactory::new()
+            ->create([
+                'matchingPattern' => 'example.org*',
+                'decision' => RedirectDecision::BLOCK,
+            ]);
+
+        $url = $this->urlGenerator->generate('protected_link_redirect', [
+            'token' => $protectedLink->getToken(),
+        ]);
+        $this->client->request(Request::METHOD_GET, $url);
+
+        self::assertSame(
+            0,
+            $this->protectedLinkVisitRepository->getCountByCategory(RedirectDecision::ALLOW),
+        );
+        self::assertSame(
+            0,
+            $this->protectedLinkVisitRepository->getCountByCategory(RedirectDecision::WARN),
+        );
+        self::assertSame(
+            1,
+            $this->protectedLinkVisitRepository->getCountByCategory(RedirectDecision::BLOCK),
+        );
     }
 }
