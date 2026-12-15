@@ -110,7 +110,6 @@ $font-family-base:              "Roboto"; // font de base*/
     transform: scale(2);
     opacity: 0; } }
 .sidebar-wrapper {
-  padding-top: 18px;
   width: 320px;
   height: 100%;
   max-height: 100%;
@@ -136,9 +135,10 @@ $font-family-base:              "Roboto"; // font de base*/
   transition: all .3s linear; }
 
 .sidebar-wrapper .sidebar-content {
-  max-height: calc(100% - 35px);
-  height: calc(100% - 35px);
-  /*overflow-y: scroll;*/
+  padding-top: 18px;
+  max-height: calc(100% - 85px);
+  height: calc(100% - 85px);
+  overflow-y: auto;
   position: relative; }
 
 .sidebar-wrapper .sidebar-content.desktop {
