@@ -15,7 +15,6 @@ import threading
 import collections
 import ipaddress
 import time
-import imp
 import pwd
 import grp
 import warnings
@@ -61,31 +60,8 @@ class Config(object):
         for config_file in config_files:
             if os.path.isfile(config_file):
                 try:
-                    # compatibility with old config style in a python module
-                    if config_file.endswith(".conf"):  # pragma: no cover (deprecated)
-                        self._config = imp.load_source('config', config_file)
-                        warnings.warn(
-                            (
-                                "New configuration use a .yaml file. "
-                                "Please migrate to it and delete you .conf file"
-                            ),
-                            stacklevel=3
-                        )
-                        cache_file = imp.cache_from_source(config_file)
-                        # remove the config pyc file
-                        try:
-                            os.remove(cache_file)
-                        except OSError:
-                            pass
-                        # remove the __pycache__ dir of the config pyc file if empty
-                        try:
-                            os.rmdir(os.path.dirname(cache_file))
-                        except OSError:
-                            pass
-                    # new config file use yaml
-                    else:
-                        with open(config_file) as f:
-                            self._config = yaml.load(f, Loader=yaml.SafeLoader)
+                    with open(config_file) as f:
+                        self._config = yaml.load(f, Loader=yaml.SafeLoader)
                     self.config_file = config_file
                     break
                 except PermissionError:
