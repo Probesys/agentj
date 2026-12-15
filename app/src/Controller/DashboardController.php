@@ -5,12 +5,14 @@ namespace App\Controller;
 use App\Amavis\MessageStatus;
 use App\Entity\MessageRecipient;
 use App\Entity\User;
+use App\Enum\RedirectDecision;
 use App\Repository\AlertRepository;
 use App\Repository\DomainRepository;
 use App\Repository\LimitReportRepository;
 use App\Repository\MessageRecipientRepository;
 use App\Repository\MessageRecipientSearchRepository;
 use App\Repository\OutMessageRecipientRepository;
+use App\Repository\ProtectedLinkVisitRepository;
 use App\Repository\UserRepository;
 use Knp\Component\Pager\PaginatorInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -24,6 +26,7 @@ final class DashboardController extends AbstractController
 {
     public function __construct(
         private MessageRecipientSearchRepository $messageRecipientSearchRepository,
+        private ProtectedLinkVisitRepository $protectedLinkVisitRepository,
     ) {
     }
 
@@ -145,6 +148,24 @@ final class DashboardController extends AbstractController
             'nbErrorMsgByDay' => $nbErrorMsgByDay,
             'nbSpammedMsgByDay' => $nbSpammedMsgByDay,
             'nbVirusMsgByDay' => $nbVirusMsgByDay,
+        ]);
+    }
+
+    #[Route('/dashboard/protected-link/stats-by-decision', name: 'dashboard_protected_links_stats_by_decision')]
+    public function statsProtectedLinksByDecision(): Response
+    {
+        $stats['allow'] = $this->protectedLinkVisitRepository->getCountByCategory(
+            RedirectDecision::ALLOW
+        );
+        $stats['warn'] = $this->protectedLinkVisitRepository->getCountByCategory(
+            RedirectDecision::WARN
+        );
+        $stats['block'] = $this->protectedLinkVisitRepository->getCountByCategory(
+            RedirectDecision::BLOCK
+        );
+
+        return $this->render('dashboard/protected-link/stats-by-decision.html.twig', [
+            'stats' => $stats,
         ]);
     }
 

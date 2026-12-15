@@ -27,13 +27,19 @@ class RedirectionController extends AbstractController
 
         // Redirect according to the decision
         if ($decision === RedirectDecision::ALLOW) {
+            $this->redirectionService->trackVisit($link, $decision);
+
             return $this->redirect($link->getDestination());
         } elseif ($decision === RedirectDecision::WARN) {
+            $this->redirectionService->trackVisit($link, $decision);
+
             return $this->render('redirect_rule/confirm.html.twig', [
                 'destination' => $link->getDestination(),
                 'decision' => RedirectDecision::WARN->value,
             ]);
         } else {
+            $this->redirectionService->trackVisit($link, RedirectDecision::BLOCK);
+
             return $this->render('redirect_rule/confirm.html.twig', [
                 'destination' => $link->getDestination(),
                 'decision' => RedirectDecision::BLOCK->value,

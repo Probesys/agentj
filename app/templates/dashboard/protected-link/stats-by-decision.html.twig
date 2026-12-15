@@ -1,0 +1,81 @@
+<turbo-frame id="protected-link-stats-by-decision">
+    <div class="card-body h-100">
+        <div class="row">
+            <div class="col-sm-3 d-flex align-items-center">
+                {{ 'Entities.RedirectRule.stats.label' | trans }}
+            </div>
+            <div class="col-md-9" style="height: 250px;">
+                <canvas id="visitsChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <script>
+        var ctx = document.getElementById('visitsChart').getContext('2d');
+        var data = {
+            labels: [
+                '{{ 'Entities.RedirectRule.decision.allow' | trans }}',
+                '{{ 'Entities.RedirectRule.decision.warn' | trans }}',
+                '{{ 'Entities.RedirectRule.decision.block' | trans }}',
+            ],
+            datasets: [
+                {
+                    data: [
+                        {{ stats.allow }},
+                        {{ stats.warn }},
+                        {{ stats.block }},
+                    ],
+                    backgroundColor: [
+                        '#77DD77', // Green
+                        '#FF9F40', // Orange
+                        '#ff0037' // Red
+                    ]
+                }
+            ]
+        };
+
+        // Filter out labels and data points that are zero
+        var filteredData = {
+            labels: data.labels.filter(
+                (label, index) => data.datasets[0].data[index] > 0
+            ),
+            datasets: [
+                {
+                    data: data.datasets[0].data.filter(value => value > 0),
+                    backgroundColor: data.datasets[0].backgroundColor.filter(
+                        (color, index) => data.datasets[0].data[index] > 0
+                    )
+                }
+            ]
+        };
+
+        if (filteredData.datasets[0].data.length === 0) { // Display a message if there is no visits
+            document.getElementById('visitsChart').style.display = 'none';
+            var noDataMessage = document.createElement('p');
+            noDataMessage.textContent = '{{ 'Entities.RedirectRule.stats.noVisit' | trans }}';
+            noDataMessage.style.textAlign = 'center';
+            noDataMessage.style.marginTop = '20px';
+            document.getElementById('visitsChart').parentNode.appendChild(noDataMessage);
+        } else {
+            var existingVisitsChart = Chart.getChart(document.getElementById('visitsChart'));
+            if (existingVisitsChart) {
+                existingVisitsChart.destroy();
+            }
+
+            var visitsChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: filteredData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    legend: {
+                        position: 'right'
+                    },
+                    title: {
+                        display: true,
+                        text: trans('Entities.RedirectRule.stats.label')
+                    }
+                }
+            });
+        }
+    </script>
+</turbo-frame>

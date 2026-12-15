@@ -5,6 +5,8 @@ namespace App\Entity;
 use App\Repository\ProtectedLinkRepository;
 use App\Util\Email;
 use App\Util\Random;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -35,6 +37,13 @@ class ProtectedLink
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
 
+
+    /**
+     * @var Collection<int, ProtectedLinkVisit>
+     */
+    #[ORM\OneToMany(targetEntity: ProtectedLinkVisit::class, mappedBy: 'protectedLink')]
+    private Collection $visits;
+
     /**
      * Create a protected link with a new random token.
      */
@@ -42,6 +51,7 @@ class ProtectedLink
     {
         $this->token = Random::generate(self::TOKEN_LENGTH);
         $this->createdAt = new \DateTimeImmutable();
+        $this->visits = new ArrayCollection();
     }
 
     public function getId(): ?int
@@ -84,5 +94,13 @@ class ProtectedLink
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
+    }
+
+    /**
+     * @return Collection<int, ProtectedLinkVisit>
+     */
+    public function getVisits(): Collection
+    {
+        return $this->visits;
     }
 }
