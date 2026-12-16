@@ -351,9 +351,8 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, HasDoma
 
         // The addresses of a protected domain are local: Amavis reads this
         // column (`users.local`) to tell local recipients from the others.
-        if ($domain !== null) {
-            $this->local = 'Y';
-        }
+        // Without domain, NULL lets Amavis fall back to its static tables.
+        $this->local = $domain !== null ? 'Y' : null;
 
         return $this;
     }

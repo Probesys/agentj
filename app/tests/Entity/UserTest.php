@@ -21,9 +21,12 @@ class UserTest extends KernelTestCase
         self::assertSame('Y', $user->getLocal());
     }
 
-    public function testAnAddressWithoutDomainIsNotMarkedLocal(): void
+    public function testAnAddressDetachedFromItsDomainIsNoLongerLocal(): void
     {
+        $domain = DomainFactory::new()->withoutPersisting()->create();
         $user = new User();
+        $user->setDomain($domain);
+        self::assertSame('Y', $user->getLocal());
 
         $user->setDomain(null);
 
