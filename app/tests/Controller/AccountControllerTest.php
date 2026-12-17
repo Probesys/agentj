@@ -9,7 +9,6 @@ use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
-use Symfony\Component\DomCrawler\Field\ChoiceFormField;
 use Zenstruck\Foundry\Test\Factories;
 use Zenstruck\Foundry\Test\ResetDatabase;
 
@@ -27,9 +26,11 @@ class AccountControllerTest extends WebTestCase
         $client->loginUser($user);
         $crawler = $client->request('GET', '/account');
         self::assertResponseIsSuccessful();
-        self::assertSelectorExists('[data-test="report-domain-schedule"] input[value="09:00"]:disabled');
-        self::assertSelectorExists('[data-test="report-domain-schedule"] input[value="15:00"]:disabled');
-        self::assertSelectorTextContains('#user_preferences_reportTimes_help', 'Leave empty');
+        self::assertSelectorTextContains('[data-test="report-domain-schedule"]', '09:00, 15:00');
+        self::assertSelectorTextContains('[data-test="report-domain-schedule"]', 'Every day');
+        self::assertSelectorExists('input[name="user_preferences[reportScheduleMode]"][value="domain"]:checked');
+        self::assertSelectorTextContains('#user_preferences_reportTimes_help', 'application time zone');
+        self::assertSelectorNotExists('[data-test="report-preferences"] details');
         self::assertSelectorExists('input[name="user_preferences[report]"].form-check-input');
         self::assertSelectorExists('input[name="user_preferences[reportSkipWeekends]"].form-check-input');
         self::assertSelectorNotExists('input[name="user_preferences[report]"].form-control');
@@ -41,7 +42,7 @@ class AccountControllerTest extends WebTestCase
             'user_preferences[report]' => true,
             'user_preferences[reportTimes]' => '11:00, 17:30',
             'user_preferences[reportSkipWeekends]' => true,
-            'user_preferences[reportSkipWeekendsMode]' => 'custom',
+            'user_preferences[reportScheduleMode]' => 'personal',
         ]);
         $client->submit($form);
 
@@ -52,8 +53,7 @@ class AccountControllerTest extends WebTestCase
 
         $crawler = $client->request('GET', '/account');
         $client->submit($crawler->filter('form')->form([
-            'user_preferences[reportTimes]' => '',
-            'user_preferences[reportSkipWeekendsMode]' => 'inherit',
+            'user_preferences[reportScheduleMode]' => 'domain',
         ]));
 
         self::assertResponseRedirects('account');
@@ -73,11 +73,12 @@ class AccountControllerTest extends WebTestCase
         $crawler = $client->request('GET', '/account');
 
         $client->submit($crawler->filter('form')->form([
+            'user_preferences[reportScheduleMode]' => 'personal',
             'user_preferences[reportTimes]' => $times,
         ]));
 
         self::assertResponseStatusCodeSame(422);
-        self::assertSelectorExists('.invalid-feedback');
+        self::assertSelectorExists('.report-preferences__personal .invalid-feedback');
         self::getContainer()->get(EntityManagerInterface::class)->clear();
         self::assertNull(UserFactory::find($user->getId())->getReportTimes());
     }
@@ -92,6 +93,7 @@ class AccountControllerTest extends WebTestCase
         yield 'incomplete time' => ['9:00'];
         yield 'duplicate times' => ['09:00, 09:00'];
         yield 'empty entry' => ['09:00,'];
+        yield 'no sending time' => [''];
     }
 
     public function testSavingOtherPreferencesPreservesWeekendInheritance(): void
@@ -102,7 +104,7 @@ class AccountControllerTest extends WebTestCase
         $client->loginUser($user);
         $crawler = $client->request('GET', '/account');
         self::assertSelectorExists('input[name="user_preferences[reportSkipWeekends]"]:checked');
-        self::assertSelectorTextContains('[data-test="report-weekend-origin"]', 'domain setting');
+        self::assertSelectorTextContains('[data-test="report-domain-schedule"]', 'Monday to Friday');
 
         $client->submit($crawler->filter('form[name="user_preferences"]')->form([
             'user_preferences[humanAuthenticationEnabled]' => false,
@@ -114,59 +116,23 @@ class AccountControllerTest extends WebTestCase
         self::assertTrue($updated->getEffectiveReportSkipWeekends());
     }
 
-    public function testWeekendChoiceAndReturnToInheritanceWorkWithoutJavaScript(): void
+    public function testPreviousWeekendOverrideDisplaysAnEquivalentPersonalSchedule(): void
     {
         $client = self::createClient();
         $domain = DomainFactory::createOne(['reportSkipWeekends' => true]);
-        $user = UserFactory::new()->user($domain)->create(['reportTimes' => ['11:00']]);
+        $user = UserFactory::new()->user($domain)->create(['reportSkipWeekends' => false]);
         $client->loginUser($user);
         $crawler = $client->request('GET', '/account');
-        self::assertSelectorExists('select[name="user_preferences[reportSkipWeekendsMode]"] option[value="inherit"]');
-        self::assertSelectorExists('select[name="user_preferences[reportSkipWeekendsMode]"] option[value="custom"]');
+        self::assertSelectorExists('input[name="user_preferences[reportScheduleMode]"][value="personal"]:checked');
+        self::assertSelectorExists('input[name="user_preferences[reportTimes]"][value="07:00"]');
+        self::assertSelectorNotExists('input[name="user_preferences[reportSkipWeekends]"]:checked');
 
-        $form = $crawler->filter('form[name="user_preferences"]')->form();
-        $mode = $form['user_preferences[reportSkipWeekendsMode]'];
-        $weekends = $form['user_preferences[reportSkipWeekends]'];
-        self::assertInstanceOf(ChoiceFormField::class, $mode);
-        self::assertInstanceOf(ChoiceFormField::class, $weekends);
-        $mode->select('custom');
-        $weekends->untick();
-        $client->submit($form);
-        self::assertResponseRedirects('account');
-        self::assertFalse(UserFactory::find($user->getId())->getReportSkipWeekends());
-
-        $crawler = $client->request('GET', '/account');
-        $form = $crawler->filter('form[name="user_preferences"]')->form();
-        $mode = $form['user_preferences[reportSkipWeekendsMode]'];
-        self::assertInstanceOf(ChoiceFormField::class, $mode);
-        $mode->select('inherit');
-        $client->submit($form);
-        self::assertResponseRedirects('account');
-        $updated = UserFactory::find($user->getId());
-        self::assertNull($updated->getReportSkipWeekends());
-        self::assertTrue($updated->getEffectiveReportSkipWeekends());
-        self::assertSame(['11:00'], $updated->getReportTimes());
-    }
-
-    #[DataProvider('personalWeekendChoices')]
-    public function testExplicitCheckboxChoiceWinsWithoutPersonalSendingTimes(bool $choice): void
-    {
-        $client = self::createClient();
-        $domain = DomainFactory::createOne(['reportSkipWeekends' => !$choice]);
-        $user = UserFactory::new()->user($domain)->create();
-        $client->loginUser($user);
-        $crawler = $client->request('GET', '/account');
-
-        $client->submit($crawler->filter('form[name="user_preferences"]')->form([
-            'user_preferences[reportSkipWeekends]' => $choice,
-            'user_preferences[reportSkipWeekendsMode]' => 'custom',
-        ]));
+        $client->submit($crawler->filter('form[name="user_preferences"]')->form());
 
         self::assertResponseRedirects('account');
         $updated = UserFactory::find($user->getId());
-        self::assertNull($updated->getReportTimes());
-        self::assertSame($choice, $updated->getReportSkipWeekends());
-        self::assertSame($choice, $updated->getEffectiveReportSkipWeekends());
+        self::assertSame(['07:00'], $updated->getReportTimes());
+        self::assertFalse($updated->getReportSkipWeekends());
     }
 
     #[DataProvider('personalWeekendChoices')]
@@ -180,7 +146,7 @@ class AccountControllerTest extends WebTestCase
 
         $client->submit($crawler->filter('form[name="user_preferences"]')->form([
             'user_preferences[reportSkipWeekends]' => $choice,
-            'user_preferences[reportSkipWeekendsMode]' => 'custom',
+            'user_preferences[reportScheduleMode]' => 'personal',
         ]));
 
         self::assertResponseRedirects('account');
@@ -202,58 +168,44 @@ class AccountControllerTest extends WebTestCase
         yield 'explicitly unchecked' => [false];
     }
 
-    public function testClearingSendingTimesDoesNotClearTheWeekendChoice(): void
-    {
-        $client = self::createClient();
-        $domain = DomainFactory::createOne();
-        $user = UserFactory::new()->user($domain)->create([
-            'reportTimes' => ['11:00'],
-            'reportSkipWeekends' => true,
-        ]);
-        $client->loginUser($user);
-        $crawler = $client->request('GET', '/account');
-
-        $client->submit($crawler->filter('form[name="user_preferences"]')->form([
-            'user_preferences[reportTimes]' => '',
-        ]));
-
-        self::assertResponseRedirects('account');
-        $updated = UserFactory::find($user->getId());
-        self::assertNull($updated->getReportTimes());
-        self::assertTrue($updated->getReportSkipWeekends());
-        self::assertTrue($updated->getEffectiveReportSkipWeekends());
-    }
-
-    public function testDomainDefaultsResetBothPreferencesWithoutEnablingReports(): void
+    public function testDisablingReportsKeepsTheSavedSchedule(): void
     {
         $client = self::createClient();
         $domain = DomainFactory::createOne(['reportTimes' => ['09:00'], 'reportSkipWeekends' => true]);
         $user = UserFactory::new()->user($domain)->create([
-            'report' => false,
             'reportTimes' => ['11:00'],
             'reportSkipWeekends' => false,
         ]);
         $client->loginUser($user);
         $crawler = $client->request('GET', '/account');
-        self::assertSelectorExists('[data-test="report-domain-defaults"][type="checkbox"]');
-        self::assertSelectorExists('select[data-report-preferences-target="mode"]');
-        self::assertSelectorExists('input[data-report-preferences-target="weekends"]');
-
         $client->submit($crawler->filter('form[name="user_preferences"]')->form([
+            'user_preferences[report]' => false,
             'user_preferences[reportTimes]' => '',
-            'user_preferences[reportSkipWeekendsMode]' => 'inherit',
+            'user_preferences[reportScheduleMode]' => 'domain',
         ]));
 
         self::assertResponseRedirects('account');
         $updated = UserFactory::find($user->getId());
-        self::assertNull($updated->getReportTimes());
-        self::assertNull($updated->getReportSkipWeekends());
         self::assertFalse($updated->getReport());
-        self::assertSame(['09:00'], $updated->getEffectiveReportTimes());
-        self::assertTrue($updated->getEffectiveReportSkipWeekends());
+        self::assertNull($updated->getReportNextAt());
+        self::assertSame(['11:00'], $updated->getReportTimes());
+        self::assertFalse($updated->getReportSkipWeekends());
+
+        $crawler = $client->request('GET', '/account');
+        self::assertSelectorNotExists('input[name="user_preferences[report]"]:checked');
+        self::assertSelectorTextContains('.report-preferences__disabled-note', 'No reports will be sent');
+        $client->submit($crawler->filter('form[name="user_preferences"]')->form([
+            'user_preferences[report]' => true,
+        ]));
+
+        self::assertResponseRedirects('account');
+        $updated = UserFactory::find($user->getId());
+        self::assertTrue($updated->getReport());
+        self::assertSame(['11:00'], $updated->getEffectiveReportTimes());
+        self::assertFalse($updated->getEffectiveReportSkipWeekends());
     }
 
-    public function testWeekdayChoiceRecalculatesTheInheritedSchedule(): void
+    public function testPersonalScheduleRecalculatesTheNextReport(): void
     {
         $client = self::createClient();
         self::mockTime('2026-10-10 08:00 Europe/Paris');
@@ -264,7 +216,7 @@ class AccountControllerTest extends WebTestCase
 
         $client->submit($crawler->filter('form[name="user_preferences"]')->form([
             'user_preferences[reportSkipWeekends]' => false,
-            'user_preferences[reportSkipWeekendsMode]' => 'custom',
+            'user_preferences[reportScheduleMode]' => 'personal',
         ]));
 
         self::assertResponseRedirects('account');

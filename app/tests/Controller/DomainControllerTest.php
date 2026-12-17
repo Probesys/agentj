@@ -168,9 +168,9 @@ class DomainControllerTest extends WebTestCase
             self::assertSelectorExists('button[data-action="report-preferences#addTime"]');
             self::assertSelectorCount(1, 'label[for="domain_reportSkipWeekends"]');
             self::assertSelectorExists('input[name="domain[reportSkipWeekends]"].form-check-input');
-            self::assertSelectorExists('.report-help summary');
-            self::assertSelectorNotExists('[data-test="report-domain-defaults"]');
-            self::assertSelectorNotExists('[data-report-preferences-target="mode"]');
+            self::assertSelectorTextContains('#domain_reportTimes_help', 'application time zone');
+            self::assertSelectorNotExists('[data-test="report-preferences"] details');
+            self::assertSelectorNotExists('.report-preferences__mode');
         }
     }
 

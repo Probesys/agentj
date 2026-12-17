@@ -143,14 +143,12 @@ Times use the application time zone. By default, reports are sent at `07:00` eve
 Tick `Disable report sending during weekends` to skip Saturday and Sunday.
 
 Users can customize their schedule in their account preferences; administrators can also edit it on the user form.
-Empty personal sending times inherit the domain times. The weekend setting is inherited independently
-until the user checks or unchecks its checkbox. Either explicit choice then takes precedence over the
-domain, even when it matches the current domain value or personal sending times are empty.
-Saving other preferences without changing the checkbox preserves inheritance.
-Check `Domain default values` to clear personal times and display the inherited times read-only.
-For weekends, choose `Weekends: domain setting` to restore inheritance, or `Weekends: personal setting`
-to customize the checkbox. This selection also works without JavaScript.
-Save the form to apply these choices. Neither choice changes whether reports are enabled.
+`Use the domain schedule (times and weekends)` follows both settings from the domain.
+Choose `Use a personal schedule` to change either setting. A personal schedule requires at least one
+sending time and defines whether reports are sent on weekends. Without JavaScript, enter times as
+a comma-separated list such as `07:00, 15:00`.
+Unchecking `Send reports by email` stops all reports, regardless of the schedule. The last saved
+schedule is kept so it can be used again when sending is re-enabled.
 
 Each report contains reportable messages not covered by the last successfully sent report.
 All counters also refer to newly received messages in the same half-open period `[start, cutoff[`.
@@ -181,12 +179,12 @@ New accounts, re-enabled reports and schedule changes use the next future occurr
 Related feature: [#622](https://github.com/Probesys/agentj/issues/622).
 
 1. Configure a domain with two sending times and weekend sending disabled. Save and reopen it.
-2. Create a user, check inherited times are read-only, and verify its initial weekend setting.
-3. Uncheck `Domain default values`, add and remove personal times, save and reopen the user.
-4. Check `Domain default values` again. Verify only the times reset; personal weekend choices remain.
-5. Select a personal weekend setting, save, then select the domain weekend setting and save again.
-   Change the domain's weekend setting and verify this user follows it. Repeat the explicit selection
-   from `/account` without JavaScript to verify the server-side form controls.
+2. Create a user and verify that the domain schedule shows both the sending times and the days.
+3. Select `Use a personal schedule`, change the times and weekend setting, then save and reopen the user.
+4. Turn sending off and save. Verify that the schedule controls are hidden and reappear with the saved
+   values when sending is turned back on.
+5. Select `Use the domain schedule (times and weekends)` and save. Change the domain schedule and
+   verify that the user follows it. Repeat from `/account` without JavaScript.
 6. In a development environment, stop the Messenger worker, receive a reportable message and run
    the scheduled command at a due slot. Verify no successful sending date is recorded yet and later
    scheduling runs do not add another pending delivery for that user. Restart the worker and verify
@@ -241,10 +239,8 @@ When you create or edit an user, there is the following fields:
 - Group: The group(s) the user belongs to. Not mandatory. Groups must be created before.
 - Shared with: If another user should be able to manage this user (Manage blocked mails, authorize senders, etc.). Not mandatory. An user can be shared with multiple users. The other user(s) must be created before.
 - Rate limit: See the dedicated section on the subject.
-- Send report: Tick the box if the user should receive reports by email about blocked emails.
-- Report sending times: Leave empty to inherit the domain schedule, or enter personal times separated by commas.
-- Disable report sending during weekends: Inherits the domain setting until explicitly checked or unchecked.
-- Domain default values: Restore inherited report sending times and weekend settings, then save the form.
+- Send reports by email: Untick the box to stop reports and keep the saved schedule.
+- Report schedule: Follow the domain's sending times and weekend setting, or set both personally.
 
 #### Alias
 

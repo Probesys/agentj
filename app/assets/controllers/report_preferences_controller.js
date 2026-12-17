@@ -1,24 +1,30 @@
 import { Controller } from "@hotwired/stimulus";
 
 export default class extends Controller {
-    static targets = ["times", "weekends", "mode", "origin", "picker", "slots", "slotTemplate", "defaults", "domainSchedule"];
-    static values = {
-        domainWeekends: Boolean,
-        inheritedLabel: String,
-        customLabel: String,
-    };
+    static targets = ["times", "picker", "slots", "slotTemplate", "email", "domainSummary", "domainFallback"];
 
     connect() {
-        this.refreshOrigin();
+        if (this.hasEmailTarget) {
+            this.refreshDomainSummary();
+        }
+
         // Keep the text field as a fallback when JavaScript is unavailable,
         // or when displaying an invalid submitted value.
-        const times = this.timesTarget.value.split(",").map(time => time.trim()).filter(Boolean);
+        const value = this.timesTarget.value.trim();
+        const times = value ? value.split(",").map(time => time.trim()) : [];
         if (times.some(time => !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))) return;
         this.timesTarget.type = "hidden";
         this.pickerTarget.hidden = false;
         this.slotsTarget.replaceChildren();
         (times.length ? times : [""]).forEach(time => this.createSlot(time));
-        this.refreshDefaults();
+    }
+
+    refreshDomainSummary() {
+        const email = this.emailTarget.value.trim();
+        const separator = email.lastIndexOf("@");
+        const matchesDomain = separator > 0 && email.slice(separator + 1) === this.domainSummaryTarget.dataset.domain;
+        this.domainSummaryTarget.hidden = !matchesDomain;
+        this.domainFallbackTarget.hidden = matchesDomain;
     }
 
     createSlot(value = "") {
@@ -42,41 +48,5 @@ export default class extends Controller {
     changeTime() {
         this.timesTarget.value = Array.from(this.slotsTarget.querySelectorAll("input"))
             .map(input => input.value).filter(Boolean).join(", ");
-    }
-
-    chooseWeekends() {
-        if (!this.hasModeTarget) return;
-        this.modeTarget.value = "custom";
-        this.refreshOrigin();
-    }
-
-    changeWeekendMode() {
-        if (this.modeTarget.value === "inherit") {
-            this.weekendsTarget.checked = this.domainWeekendsValue;
-        }
-        this.refreshOrigin();
-    }
-
-    toggleDefaults() {
-        if (this.defaultsTarget.checked) {
-            this.timesTarget.value = "";
-            this.slotsTarget.replaceChildren();
-            this.createSlot();
-        }
-        // The toggle only controls sending times. Weekend choices remain independent.
-        this.refreshDefaults();
-    }
-
-    refreshDefaults() {
-        if (!this.hasDefaultsTarget) return;
-        this.pickerTarget.hidden = this.defaultsTarget.checked;
-        this.domainScheduleTarget.hidden = !this.defaultsTarget.checked;
-    }
-
-    refreshOrigin() {
-        if (!this.hasOriginTarget) return;
-        this.originTarget.textContent = this.modeTarget.value === "custom"
-            ? this.customLabelValue
-            : this.inheritedLabelValue;
     }
 }

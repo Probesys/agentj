@@ -1,5 +1,6 @@
 {% set controller = app.request.attributes.get('_controller') %}
-{{ form_start(form) }}
+{% set trackReportDomain = app.request.get('_route') == 'user_email_edit' and form.reportTimes is defined and user.domain is not null %}
+{{ form_start(form, {attr: trackReportDomain ? {'data-controller': 'report-preferences'} : {}}) }}
 {% if user.office365PrincipalName is not null %}
     <div class="form-group row">
         <div class="col-form-label col-sm-2 required">{{ 'Entities.User.fields.office365PrincipalName' | trans }}</div>
@@ -25,7 +26,10 @@
 {% endif %}
 
 {% if form.email is defined %}
-    {{ form_row(form.email) }}
+    {{ form_row(form.email, {attr: trackReportDomain ? {
+        'data-report-preferences-target': 'email',
+        'data-action': 'input->report-preferences#refreshDomainSummary',
+    } : {}}) }}
 {% endif %}
 
 {% if (app.request.get('_route') == 'user_email_new') or (app.request.get('_route') == 'user_email_edit') %}
@@ -128,7 +132,7 @@
 {% endif %}
 
 {% if form.reportTimes is defined %}
-    {% include 'partials/_report_preferences_form.html.twig' with {'form': form, 'showWeekendOrigin': false} only %}
+    {% include 'partials/_report_preferences_form.html.twig' with {'form': form, 'trackReportDomain': trackReportDomain} only %}
 {% endif %}
 
 <div class="d-flex justify-content-center">

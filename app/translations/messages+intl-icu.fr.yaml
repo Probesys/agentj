@@ -332,31 +332,26 @@ Entities.RedirectRule.index: 'Liste des règles de redirection'
 Entities.RedirectRule.label: 'Règle de redirection'
 Entities.RedirectRule.new: 'Nouvelle règle de redirection'
 Entities.RedirectRule.pattern: "Motif d'URL"
-Entities.Report.actions.useDomainDefaults: 'Valeurs par défaut du domaine'
 Entities.Report.actions.addTime: 'Ajouter un horaire'
 Entities.Report.actions.removeTime: 'Supprimer cet horaire'
-Entities.Report.labels.help: 'Aide'
-Entities.Report.labels.domainWeekends: 'Week-end : réglage du domaine'
-Entities.Report.labels.personalWeekends: 'Week-end : réglage personnalisé'
-Entities.Report.labels.weekendMode: 'Origine du réglage du week-end'
-Entities.Report.title.section: 'Rapports'
-Entities.Report.labels.noDomainSchedule: 'Les horaires du domaine seront utilisés après sélection du domaine.'
+Entities.Report.errors.personalTimeRequired: 'Saisissez au moins un horaire d’envoi pour une planification personnalisée.'
 Entities.Report.fields.skipWeekends: 'Désactiver l’envoi des rapports le week-end'
 Entities.Report.fields.times: 'Horaires d’envoi des rapports'
-Entities.Report.help.domainDefaults: 'Cliquez sur Enregistrer pour appliquer le retour aux valeurs du domaine.'
-Entities.Report.help.times: 'Sélectionnez une heure et utilisez + pour ajouter un créneau. Les horaires suivent le fuseau horaire de l’application et s’appliquent aux utilisateurs sans horaires personnalisés.'
-Entities.Report.help.userSkipWeekends: 'Choisissez le réglage personnalisé pour définir votre préférence. Choisissez le réglage du domaine pour rétablir son héritage, indépendamment des horaires.'
-Entities.Report.help.userTimes: 'Sélectionnez une heure et utilisez + pour ajouter un créneau. Les horaires suivent le fuseau horaire de l’application. Laissez vide pour utiliser les horaires du domaine.'
-Entities.Report.labels.customWeekends: 'Week-end : votre réglage personnel est prioritaire.'
+Entities.Report.help.disabled: 'Aucun rapport ne sera envoyé. La planification enregistrée sera conservée si vous réactivez l’envoi.'
+Entities.Report.help.times: 'Les horaires suivent le fuseau horaire de l’application et s’appliquent aux utilisateurs qui suivent la planification du domaine.'
+Entities.Report.help.userTimes: 'Les horaires suivent le fuseau horaire de l’application.'
 Entities.Report.labels.domainSchedule: 'Planification du domaine : {times}.'
 Entities.Report.labels.everyDay: 'Tous les jours.'
-Entities.Report.labels.inheritedWeekends: 'Week-end : réglage du domaine.'
+Entities.Report.labels.noDomainSchedule: 'La planification du domaine dépend de l’adresse e-mail.'
 Entities.Report.labels.schedule: 'Planification des rapports'
+Entities.Report.labels.useDomainSchedule: 'Utiliser la planification du domaine (horaires et week-end)'
+Entities.Report.labels.usePersonalSchedule: 'Utiliser une planification personnalisée'
 Entities.Report.labels.weekdaysOnly: 'Du lundi au vendredi.'
 Entities.Report.mailFromName: 'Rapport AgentJ'
 Entities.Report.numberMessage: Nombre
 Entities.Report.stateMessage: État
 Entities.Report.title: "Rapport d'activité"
+Entities.Report.title.section: Rapports
 Entities.Report.titleDay: 'Sur les dernières 24h'
 Entities.Report.titleMonth: 'Sur le dernier mois'
 Entities.Report.typeMessage: Type
@@ -407,7 +402,7 @@ Entities.User.fields.outgoing: Sortant
 Entities.User.fields.password: 'Mot de passe'
 Entities.User.fields.policy: Stratégie
 Entities.User.fields.repeatPassword: 'Confirmer le mot de passe'
-Entities.User.fields.report: 'Envoyer le rapport'
+Entities.User.fields.report: 'Envoyer les rapports par e-mail'
 Entities.User.fields.roles: Rôle
 Entities.User.fields.sharedWith: 'Partagé avec'
 Entities.User.fields.userName: Login

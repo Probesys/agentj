@@ -353,6 +353,8 @@ class UserControllerTest extends WebTestCase
                 ],
                 'reportTimes' => '11:00, 17:30',
                 'reportSkipWeekends' => true,
+                'reportScheduleMode' => 'personal',
+                'report' => true,
             ],
         ]);
 
@@ -390,8 +392,14 @@ class UserControllerTest extends WebTestCase
         self::assertSelectorCount(1, 'label[for="user_reportSkipWeekends"]');
         self::assertSelectorExists('[data-report-preferences-target="slotTemplate"] input[type="time"]');
         self::assertSelectorExists('button[data-action="report-preferences#addTime"]');
-        self::assertSelectorExists('.report-help summary');
-        self::assertSelectorNotExists('[data-test="report-weekend-origin"]');
+        self::assertSelectorExists('input[name="user[reportScheduleMode]"][value="domain"]:checked');
+        self::assertSelectorExists(
+            'form[data-controller="report-preferences"] input[data-report-preferences-target="email"]',
+        );
+        self::assertSelectorTextContains('[data-report-preferences-target="domainSummary"]', '07:00');
+        self::assertSelectorExists('[data-report-preferences-target="domainFallback"][hidden]');
+        self::assertSelectorTextContains('#user_reportTimes_help', 'application time zone');
+        self::assertSelectorNotExists('[data-test="report-preferences"] details');
     }
 
     public function testSuperAdminCanEditUsers(): void
@@ -427,7 +435,7 @@ class UserControllerTest extends WebTestCase
         self::assertSame($newEmail, $user->getEmail());
     }
 
-    public function testAdminEditWithoutWeekendInputPreservesDomainInheritance(): void
+    public function testAdminEditWithoutScheduleInputPreservesDomainInheritance(): void
     {
         $domain = DomainFactory::createOne(['reportSkipWeekends' => true]);
         $admin = UserFactory::new()->admin([$domain])->create();
