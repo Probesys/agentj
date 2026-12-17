@@ -1,0 +1,73 @@
+{% set userPreferences = form.reportScheduleMode is defined %}
+{% set trackReportDomain = trackReportDomain|default(false) %}
+{% set scheduleFields %}
+    <div class="form-group">
+        {{ form_label(form.reportTimes) }}
+        {{ form_widget(form.reportTimes, { attr: {
+            'class': 'form-control',
+            'aria-describedby': form.reportTimes.vars.id ~ '_help',
+            'data-report-preferences-target': 'times'
+        } }) }}
+        <div class="report-preferences__times" data-report-preferences-target="picker" hidden>
+            <div class="report-preferences__slots" data-report-preferences-target="slots"></div>
+            <button type="button" class="btn btn-outline-primary" data-action="report-preferences#addTime" aria-label="{{ 'Entities.Report.actions.addTime'|trans }}" title="{{ 'Entities.Report.actions.addTime'|trans }}">+</button>
+        </div>
+        <template data-report-preferences-target="slotTemplate">
+            <div class="report-preferences__slot">
+                <input type="time" step="60" class="form-control" aria-label="{{ 'Entities.Report.fields.times'|trans }}" aria-describedby="{{ form.reportTimes.vars.id }}_help" data-action="input->report-preferences#changeTime">
+                <button type="button" class="btn btn-outline-secondary" data-action="report-preferences#removeTime" aria-label="{{ 'Entities.Report.actions.removeTime'|trans }}" title="{{ 'Entities.Report.actions.removeTime'|trans }}">−</button>
+            </div>
+        </template>
+        {{ form_help(form.reportTimes) }}
+        {{ form_errors(form.reportTimes) }}
+    </div>
+    <div class="form-group">
+        {{ form_widget(form.reportSkipWeekends, {attr: {'class': 'form-check-input'}}) }}
+        {{ form_errors(form.reportSkipWeekends) }}
+    </div>
+{% endset %}
+
+<fieldset class="report-preferences" {% if not trackReportDomain %}data-controller="report-preferences"{% endif %} data-test="report-preferences">
+    <legend class="h5">{{ 'Entities.Report.title.section'|trans }}</legend>
+    {% if userPreferences %}
+        <div class="form-group report-preferences__enabled">
+            {{ form_widget(form.report) }}
+            {{ form_errors(form.report) }}
+            <p class="form-text text-muted report-preferences__disabled-note">
+                {{ 'Entities.Report.help.disabled'|trans }}
+            </p>
+        </div>
+        <div class="report-preferences__schedule">
+            <fieldset class="form-group report-preferences__mode">
+                <legend class="col-form-label">{{ 'Entities.Report.labels.schedule'|trans }}</legend>
+                {{ form_widget(form.reportScheduleMode) }}
+                {{ form_errors(form.reportScheduleMode) }}
+            </fieldset>
+            {% set reportDomain = form.vars.data.domain %}
+            <p class="form-text text-muted report-preferences__domain-schedule" data-test="report-domain-schedule"{% if trackReportDomain %} aria-live="polite"{% endif %}>
+                {% if reportDomain %}
+                    <span{% if trackReportDomain %} data-report-preferences-target="domainSummary" data-domain="{{ reportDomain.domain }}"{% endif %}>
+                        {{ 'Entities.Report.labels.domainSchedule'|trans({'{times}': reportDomain.reportTimes|join(', ')}) }}
+                        {% if reportDomain.reportSkipWeekends %}
+                            {{ 'Entities.Report.labels.weekdaysOnly'|trans }}
+                        {% else %}
+                            {{ 'Entities.Report.labels.everyDay'|trans }}
+                        {% endif %}
+                    </span>
+                    {% if trackReportDomain %}
+                        <span data-report-preferences-target="domainFallback" hidden>
+                            {{ 'Entities.Report.labels.noDomainSchedule'|trans }}
+                        </span>
+                    {% endif %}
+                {% else %}
+                    {{ 'Entities.Report.labels.noDomainSchedule'|trans }}
+                {% endif %}
+            </p>
+            <div class="report-preferences__personal">
+                {{ scheduleFields }}
+            </div>
+        </div>
+    {% else %}
+        {{ scheduleFields }}
+    {% endif %}
+</fieldset>

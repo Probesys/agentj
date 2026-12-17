@@ -80,6 +80,7 @@ Entities.Domain.labels.dynamicsVariables.MESSAGE_SENDER: "Nom de l'expéditeur d
 Entities.Domain.labels.dynamicsVariables.MESSAGE_SUBJECT: 'Sujet du message'
 Entities.Domain.labels.dynamicsVariables.NB_AUTHORIZED_MESSAGES: 'Nombre messages autorisés'
 Entities.Domain.labels.dynamicsVariables.NB_BANNED_MESSAGES: 'Nombre de messages bannis'
+Entities.Domain.labels.dynamicsVariables.NB_BLOCKED_MESSAGES: 'Nombre de messages bannis, en spam ou avec virus sur la période'
 Entities.Domain.labels.dynamicsVariables.NB_DELETED_MESSAGES: 'Nombre de messages supprimés'
 Entities.Domain.labels.dynamicsVariables.NB_RESTORED_MESSAGES: 'Nombre de messages restaurés'
 Entities.Domain.labels.dynamicsVariables.NB_SPAMMED_MESSAGES: 'Nombre de messages en spam'
@@ -331,10 +332,26 @@ Entities.RedirectRule.index: 'Liste des règles de redirection'
 Entities.RedirectRule.label: 'Règle de redirection'
 Entities.RedirectRule.new: 'Nouvelle règle de redirection'
 Entities.RedirectRule.pattern: "Motif d'URL"
+Entities.Report.actions.addTime: 'Ajouter un horaire'
+Entities.Report.actions.removeTime: 'Supprimer cet horaire'
+Entities.Report.errors.personalTimeRequired: 'Saisissez au moins un horaire d’envoi pour une planification personnalisée.'
+Entities.Report.fields.skipWeekends: 'Désactiver l’envoi des rapports le week-end'
+Entities.Report.fields.times: 'Horaires d’envoi des rapports'
+Entities.Report.help.disabled: 'Aucun rapport ne sera envoyé. La planification enregistrée sera conservée si vous réactivez l’envoi.'
+Entities.Report.help.times: 'Les horaires suivent le fuseau horaire de l’application et s’appliquent aux utilisateurs qui suivent la planification du domaine.'
+Entities.Report.help.userTimes: 'Les horaires suivent le fuseau horaire de l’application.'
+Entities.Report.labels.domainSchedule: 'Planification du domaine : {times}.'
+Entities.Report.labels.everyDay: 'Tous les jours.'
+Entities.Report.labels.noDomainSchedule: 'La planification du domaine dépend de l’adresse e-mail.'
+Entities.Report.labels.schedule: 'Planification des rapports'
+Entities.Report.labels.useDomainSchedule: 'Utiliser la planification du domaine (horaires et week-end)'
+Entities.Report.labels.usePersonalSchedule: 'Utiliser une planification personnalisée'
+Entities.Report.labels.weekdaysOnly: 'Du lundi au vendredi.'
 Entities.Report.mailFromName: 'Rapport AgentJ'
 Entities.Report.numberMessage: Nombre
 Entities.Report.stateMessage: État
 Entities.Report.title: "Rapport d'activité"
+Entities.Report.title.section: Rapports
 Entities.Report.titleDay: 'Sur les dernières 24h'
 Entities.Report.titleMonth: 'Sur le dernier mois'
 Entities.Report.typeMessage: Type
@@ -385,7 +402,7 @@ Entities.User.fields.outgoing: Sortant
 Entities.User.fields.password: 'Mot de passe'
 Entities.User.fields.policy: Stratégie
 Entities.User.fields.repeatPassword: 'Confirmer le mot de passe'
-Entities.User.fields.report: 'Envoyer le rapport'
+Entities.User.fields.report: 'Envoyer les rapports par e-mail'
 Entities.User.fields.roles: Rôle
 Entities.User.fields.sharedWith: 'Partagé avec'
 Entities.User.fields.userName: Login
@@ -595,7 +612,7 @@ Message.HumanAuthentication.verified.content: 'Votre adresse email a été véri
 Message.HumanAuthentication.verified.title: "Merci, et bonne journée\_!"
 Message.Object: Objet
 Message.Recipient: Destinataire
-Message.Report.defaultAlertMailContent: "Bonjour,<br />Vous avez [NB_UNTREATED_MESSAGES] mails qui sont en attentes de validation.<br /><br />[LIST_MAIL_MSGS]<br /><br />Et [NB_BANNED_MESSAGES] messages qui ont été bloqués grâce à AgentJ.<br /><br />Vous pouvez les traiter sur <a href='[URL_MSGS]'>[URL_MSGS]</a>.<br /><br />Merci et bonne journée."
+Message.Report.defaultAlertMailContent: "Bonjour,<br />Vous avez [NB_UNTREATED_MESSAGES] mails qui sont en attentes de validation.<br /><br />[LIST_MAIL_MSGS]<br /><br />Et [NB_BLOCKED_MESSAGES] messages qui ont été bloqués grâce à AgentJ.<br /><br />Vous pouvez les traiter sur <a href='[URL_MSGS]'>[URL_MSGS]</a>.<br /><br />Merci et bonne journée."
 Message.Report.defaultMailSubject: 'Messages en attente sur AgentJ pour '
 Message.Sender: Expéditeur
 Message.Status.title: Statut

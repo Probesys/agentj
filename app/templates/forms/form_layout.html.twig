@@ -30,6 +30,11 @@
     {% endif %}
 {% endblock form_row %}
 
+{% block report_times_row %}
+    {{ block('form_row') }}
+    {{ form_help(form) }}
+{% endblock report_times_row %}
+
 
 {# The errors are rendered under the field by form_row: Bootstrap 4 must not
    render them in the label too. #}

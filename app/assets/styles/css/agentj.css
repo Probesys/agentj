@@ -451,3 +451,75 @@ table thead tr th {
     white-space: pre-wrap;
     word-break: break-word;
 }
+
+.report-preferences {
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid #dee2e6;
+}
+
+.report-preferences > legend {
+    float: left;
+    width: 100%;
+    margin-bottom: 1rem;
+}
+
+.report-preferences > .form-group {
+    clear: both;
+}
+
+.report-preferences__enabled .report-preferences__disabled-note {
+    display: none;
+}
+
+.report-preferences__enabled:not(:has(input:checked)) .report-preferences__disabled-note {
+    display: block;
+}
+
+.report-preferences__enabled:not(:has(input:checked)) ~ .report-preferences__schedule,
+.report-preferences__mode:has(input[value="domain"]:checked) ~ .report-preferences__personal,
+.report-preferences__mode:has(input[value="personal"]:checked) ~ .report-preferences__domain-schedule {
+    display: none;
+}
+
+.report-preferences__times,
+.report-preferences__slots,
+.report-preferences__slot {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.report-preferences__times[hidden] {
+    display: none;
+}
+
+.report-preferences__times,
+.report-preferences__slots {
+    flex-wrap: wrap;
+}
+
+.report-preferences__slot {
+    gap: 0.25rem;
+}
+
+.report-preferences__slot input {
+    width: 8rem;
+    padding-top: 0.1875rem;
+    padding-bottom: 0.1875rem;
+}
+
+.report-preferences__slot input,
+.report-preferences__times .btn {
+    height: 2rem;
+    min-height: 0;
+    box-sizing: border-box;
+}
+
+.report-preferences__times .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    padding: 0;
+}

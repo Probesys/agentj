@@ -114,6 +114,9 @@ class UserController extends AbstractController
         $form->remove('sharedWith');
         $form->remove('imapLogin');
         $form->remove('report');
+        $form->remove('reportTimes');
+        $form->remove('reportSkipWeekends');
+        $form->remove('reportScheduleMode');
         $form->handleRequest($request);
 
         if ($form->isSubmitted()) {
@@ -187,6 +190,9 @@ class UserController extends AbstractController
         $form->remove('password');
         $form->remove('imapLogin');
         $form->remove('report');
+        $form->remove('reportTimes');
+        $form->remove('reportSkipWeekends');
+        $form->remove('reportScheduleMode');
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
@@ -235,6 +241,9 @@ class UserController extends AbstractController
         $form->remove('groups');
         $form->remove('email');
         $form->remove('report');
+        $form->remove('reportTimes');
+        $form->remove('reportSkipWeekends');
+        $form->remove('reportScheduleMode');
         $form->remove('sharedWith');
         $form->remove('imapLogin');
         $form->handleRequest($request);
@@ -374,7 +383,8 @@ class UserController extends AbstractController
             } else {
                 $return = [
                     'status' => 'danger',
-                    'message' => $this->translator->trans('Generics.flash.genericFormError'),
+                    'message' => ($form->get('reportTimes')->getErrors()[0] ?? null)?->getMessage()
+                        ?? $this->translator->trans('Generics.flash.genericFormError'),
                 ];
             }
 
@@ -515,6 +525,11 @@ class UserController extends AbstractController
                 $return = [
                     'status' => 'success',
                     'message' => $this->translator->trans('Generics.flash.editSuccess'),
+                ];
+            } elseif (count($form->get('reportTimes')->getErrors()) > 0) {
+                $return = [
+                    'status' => 'danger',
+                    'message' => $form->get('reportTimes')->getErrors()->current()->getMessage(),
                 ];
             }
 

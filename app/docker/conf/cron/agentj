@@ -4,4 +4,4 @@
 * * * * * root cd /var/www/agentj && /usr/sbin/runuser -u www-data -- php bin/console agentj:send-auth-mail-token > /proc/1/fd/1 2> /proc/1/fd/2
 * * * * * root cd /var/www/agentj && /usr/sbin/runuser -u www-data -- php bin/console app:create-alert-for-user > /proc/1/fd/1 2> /proc/1/fd/2
 * * * * * root cd /var/www/agentj && /usr/sbin/runuser -u www-data -- php bin/console app:create-alert-for-admin > /proc/1/fd/1 2> /proc/1/fd/2
-0 7 * * * root cd /var/www/agentj && /usr/sbin/runuser -u www-data -- php bin/console agentj:send-report-mail > /proc/1/fd/1 2> /proc/1/fd/2
+* * * * * root cd /var/www/agentj && /usr/sbin/runuser -u www-data -- php bin/console agentj:send-report-mail > /proc/1/fd/1 2> /proc/1/fd/2

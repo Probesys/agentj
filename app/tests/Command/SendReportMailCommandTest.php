@@ -13,6 +13,7 @@ use App\Tests\FactoryHelper;
 use App\Tests\MessageHelper;
 use App\Tests\SessionHelper;
 use App\Util\Url;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\Mime\Email;
@@ -23,6 +24,7 @@ use Zenstruck\Foundry\Test\ResetDatabase;
 
 class SendReportMailCommandTest extends KernelTestCase
 {
+    use ClockSensitiveTrait;
     use CommandHelper;
     use FactoryHelper;
     use Factories;
@@ -53,9 +55,7 @@ class SendReportMailCommandTest extends KernelTestCase
             status: MessageStatus::UNTREATED,
         );
 
-        $applicationTester = self::executeCommand('agentj:send-report-mail');
-
-        $applicationTester->assertCommandIsSuccessful();
+        $this->sendReports();
         // Only 1 report email is sent to recipient1 that activated reports
         self::assertEmailCount(1);
         $message = self::getMailerMessage();
@@ -72,9 +72,7 @@ class SendReportMailCommandTest extends KernelTestCase
     {
         $this->setupTest();
 
-        $applicationTester = self::executeCommand('agentj:send-report-mail');
-
-        $applicationTester->assertCommandIsSuccessful();
+        $this->sendReports();
         self::assertEmailCount(0);
     }
 
@@ -93,9 +91,7 @@ class SendReportMailCommandTest extends KernelTestCase
         $this->setupMail($addrS, [$addrR], status: MessageStatus::UNTREATED);
         $this->setupMail($addrS, [$addrR2], status: MessageStatus::UNTREATED);
 
-        $applicationTester = self::executeCommand('agentj:send-report-mail');
-
-        $applicationTester->assertCommandIsSuccessful();
+        $this->sendReports();
         // Only 1 mail sent to recipient1.
         // Recipient2 is an alias, so report is not sent to him.
         self::assertEmailCount(1);
@@ -115,9 +111,7 @@ class SendReportMailCommandTest extends KernelTestCase
             ],
         );
 
-        $applicationTester = self::executeCommand('agentj:send-report-mail');
-
-        $applicationTester->assertCommandIsSuccessful();
+        $this->sendReports();
         self::assertEmailCount(1);
         $mail = self::getMailerMessage();
         self::assertEmailAddressContains($mail, 'To', $addrR->getEmail());
@@ -151,9 +145,7 @@ class SendReportMailCommandTest extends KernelTestCase
             status: MessageStatus::UNTREATED,
         );
 
-        $applicationTester = self::executeCommand('agentj:send-report-mail');
-
-        $applicationTester->assertCommandIsSuccessful();
+        $this->sendReports();
         self::assertEmailCount(1);
         $mail = self::getMailerMessage();
         self::assertEmailAddressContains($mail, 'To', $addrR->getEmail());
@@ -170,9 +162,7 @@ class SendReportMailCommandTest extends KernelTestCase
             status: MessageStatus::UNTREATED,
         );
 
-        $applicationTester = self::executeCommand('agentj:send-report-mail');
-
-        $applicationTester->assertCommandIsSuccessful();
+        $this->sendReports();
         self::assertEmailCount(1);
         $message = self::getMailerMessage();
         self::assertInstanceOf(Message::class, $message);
@@ -201,9 +191,7 @@ class SendReportMailCommandTest extends KernelTestCase
             'listUnsubscribePost' => self::ONE_CLICK_HEADERS['list-unsubscribe-post'],
         ]);
 
-        $applicationTester = self::executeCommand('agentj:send-report-mail');
-
-        $applicationTester->assertCommandIsSuccessful();
+        $this->sendReports();
         self::assertEmailCount(1);
         $message = self::getMailerMessage();
         self::assertEmailAddressContains($message, 'To', $addrR->getEmail());
@@ -237,9 +225,7 @@ class SendReportMailCommandTest extends KernelTestCase
             'listUnsubscribePost' => self::ONE_CLICK_HEADERS['list-unsubscribe-post'],
         ]);
 
-        $applicationTester = self::executeCommand('agentj:send-report-mail');
-
-        $applicationTester->assertCommandIsSuccessful();
+        $this->sendReports();
         self::assertEmailCount(1);
         $message = self::getMailerMessage();
         self::assertInstanceOf(Message::class, $message);
@@ -248,6 +234,13 @@ class SendReportMailCommandTest extends KernelTestCase
         $this->assertOccurencesCount($mail, 'standard', $addrS->getEmail(), 0);
         $this->assertOccurencesCount($mail, 'list', $addrS->getEmail(), 0);
         $this->assertOccurencesCount($mail, 'spam', $addrS->getEmail(), 1);
+    }
+
+    private function sendReports(): void
+    {
+        // Include messages whose timestamp is in the current second.
+        self::mockTime('+1 minute');
+        self::executeCommand('agentj:send-report-mail', ['--force' => true])->assertCommandIsSuccessful();
     }
 
     /**
