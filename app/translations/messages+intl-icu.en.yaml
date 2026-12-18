@@ -331,6 +331,8 @@ Entities.RedirectRule.index: 'List of redirect rules'
 Entities.RedirectRule.label: 'Redirect rule'
 Entities.RedirectRule.new: 'New redirect rule'
 Entities.RedirectRule.pattern: 'Matching pattern'
+Entities.RedirectRule.stats.label: 'Redirection statistics'
+Entities.RedirectRule.stats.noVisit: 'No visits'
 Entities.Report.mailFromName: 'AgentJ Report'
 Entities.Report.numberMessage: Number
 Entities.Report.stateMessage: State

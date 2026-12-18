@@ -331,6 +331,8 @@ Entities.RedirectRule.index: 'Liste des règles de redirection'
 Entities.RedirectRule.label: 'Règle de redirection'
 Entities.RedirectRule.new: 'Nouvelle règle de redirection'
 Entities.RedirectRule.pattern: "Motif d'URL"
+Entities.RedirectRule.stats.label: 'Statistiques de redirection'
+Entities.RedirectRule.stats.noVisit: 'Aucune visite'
 Entities.Report.mailFromName: 'Rapport AgentJ'
 Entities.Report.numberMessage: Nombre
 Entities.Report.stateMessage: État
