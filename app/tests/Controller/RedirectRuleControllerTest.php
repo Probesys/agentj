@@ -8,6 +8,8 @@ use App\Tests\Factory\RedirectRuleFactory;
 use App\Tests\Factory\UserFactory;
 use App\Tests\FactoryHelper;
 use App\Tests\SessionHelper;
+use App\Tests\Trait\RestoreEnv;
+use Override;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -21,17 +23,46 @@ class RedirectRuleControllerTest extends WebTestCase
     use Factories;
     use FactoryHelper;
     use ResetDatabase;
+    use RestoreEnv;
     use SessionHelper;
 
     private KernelBrowser $client;
     private UrlGeneratorInterface $urlGenerator;
 
+    #[Override]
     protected function setUp(): void
     {
         parent::setUp();
 
+        $this->backupEnv();
+        // To be able to test this API, enable the link protection feature
+        $this->setEnv('FEATURE_FLAG_LINK_PROTECTION', 'true');
+
         $this->client = static::createClient();
         $this->urlGenerator = $this->client->getContainer()->get(UrlGeneratorInterface::class);
+    }
+
+    #[Override]
+    protected function tearDown(): void
+    {
+        $this->restoreEnv();
+
+        parent::tearDown();
+    }
+
+    public function testRedirectRuleApiShouldNotRespondIfFeatureFlagDisabled(): void
+    {
+        // Set link protection feature flag to false
+        self::ensureKernelShutdown();
+        $this->setEnv('FEATURE_FLAG_LINK_PROTECTION', 'false');
+        $this->client = static::createClient();
+        $superAdmin = UserFactory::new()->superAdmin()->create();
+        $this->client->loginUser($superAdmin);
+
+        $url = $this->urlGenerator->generate('list_redirect_rules');
+        $this->client->request(Request::METHOD_GET, $url);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
     public function testNotSuperAdminUsersCannotListRedirectRules(): void
