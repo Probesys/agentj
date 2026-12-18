@@ -16,7 +16,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\Translation\TranslatableMessage;
 
 #[IsGranted('ROLE_SUPER_ADMIN')]
-#[Route(path: '/redirect-rules')]
+#[Route(path: '/redirect-rules', condition: "env('FEATURE_FLAG_LINK_PROTECTION') == 'true'")]
 final class RedirectRuleController extends AbstractController
 {
     public function __construct(
