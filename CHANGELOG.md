@@ -1,5 +1,15 @@
 # Changelog of AgentJ
 
+## 2026-12-21 - 2.8.1
+
+### Security
+
+- Rebuild the Docker images with PHP 8.4.29.
+
+### Maintenance
+
+- Update Composer and Yarn dependencies ([b5db3f97](https://github.com/Probesys/agentj/commit/b5db3f97)).
+
 ## 2026-12-04 - 2.8.0
 
 ### Migration notes
