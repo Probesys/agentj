@@ -35,14 +35,11 @@ class RedirectionService
         return RedirectDecision::ALLOW;
     }
 
-    private function checkLinkMatchRule(string $link, RedirectRule $rule): ?RedirectDecision
+    private function checkLinkMatchRule(string $destination, RedirectRule $rule): ?RedirectDecision
     {
         $pattern = $this->rewriteRuleAsRegex($rule->getMatchingPattern());
 
-        preg_match_all($pattern, $link, $out);
-        $fullMatch = $out[0] ?? [];
-
-        if (count($fullMatch) === 1) {
+        if (preg_match($pattern, $destination) === 1) {
             return $rule->getDecision();
         }
 
@@ -52,6 +49,11 @@ class RedirectionService
     private function rewriteRuleAsRegex(string $rule): string
     {
         $pattern = $rule;
+
+        if (!str_starts_with($pattern, 'http://') && !str_starts_with($pattern, 'https://')) {
+            // Start the pattern with http or https matching.
+            $pattern = '^(?:http|https)://' . $pattern;
+        }
 
         $pattern = preg_quote($pattern);
 
@@ -67,24 +69,20 @@ class RedirectionService
             $pattern = $pattern . '$';
         }
 
-        if (!str_starts_with($pattern, 'http') || !str_starts_with($pattern, 'https')) {
-            // Start the pattern with http or https matching.
-            $pattern = '^(?:http|https)://' . $pattern;
-        }
-
         // Escape /
-        // dump($pattern);
         $pattern = str_replace("/", "\/", $pattern);
-        // $pattern = str_replace(".", "\.", $pattern);
-        // dump($pattern);
 
-        // Replace * to match anything
-        $pattern = str_replace("*", ".*", $pattern);
+        // Remove not needed escaped character from regex pattern
+        // Replace * to match anything (escaped => not escaped)
+        $pattern = str_replace("\\*", ".*", $pattern);
+        $pattern = str_replace('\?\:', '?:', $pattern);
+        $pattern = str_replace('\^', '^', $pattern);
+        $pattern = str_replace('\(', '(', $pattern);
+        $pattern = str_replace('\)', ')', $pattern);
+        $pattern = str_replace('\|', '|', $pattern);
 
         // Surround with / to make it a valid preg_match pattern
         $pattern = '/' . $pattern . '/';
-
-        dump($pattern);
 
         return $pattern;
     }

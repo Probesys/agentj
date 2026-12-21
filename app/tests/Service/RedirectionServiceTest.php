@@ -40,9 +40,10 @@ class RedirectionServiceTest extends KernelTestCase
                 'destination' => $url,
             ]);
         RedirectRuleFactory::new()
-            ->withMatchingPattern($matchingPattern)
-            ->withRedirectDecision($decision)
-            ->create();
+            ->create([
+                'matchingPattern' => $matchingPattern,
+                'decision' => $decision,
+            ]);
 
         $result = $this->redirectionService->checkLink($link);
         self::assertSame($expectedDecision, $result);
@@ -60,45 +61,57 @@ class RedirectionServiceTest extends KernelTestCase
     {
         yield 'without HTTP(s) protocol' => [
             'www.example.org',
-            RedirectDecision::ALLOW,
-            'www.example.org',
             RedirectDecision::BLOCK,
+            'www.example.org', // Should not happen, but ProtectedLink stored without protocol
+            RedirectDecision::ALLOW, // Default rule applied
         ];
         yield 'with unhandled protocol' => [
             'www.example.org',
-            RedirectDecision::ALLOW,
-            'sftp:://www.example.org',
             RedirectDecision::BLOCK,
+            'sftp:://www.example.org',
+            RedirectDecision::ALLOW, // Default rule applied
         ];
         yield 'match HTTP' => [
             'www.example.org',
-            RedirectDecision::ALLOW,
-            'http:://www.example.org',
-            RedirectDecision::BLOCK,
+            RedirectDecision::WARN,
+            'http://www.example.org',
+            RedirectDecision::WARN,
         ];
         yield 'match HTTPS' => [
             'www.example.org',
-            RedirectDecision::ALLOW,
-            'https:://www.example.org',
-            RedirectDecision::BLOCK,
+            RedirectDecision::WARN,
+            'https://www.example.org',
+            RedirectDecision::WARN,
+        ];
+        yield 'redirect rule including protocol' => [
+            'https://www.example.org',
+            RedirectDecision::WARN,
+            'https://www.example.org',
+            RedirectDecision::WARN,
+        ];
+        yield 'match httpbin domain' => [
+            'httpbin.org',
+            RedirectDecision::WARN,
+            'https://httpbin.org',
+            RedirectDecision::WARN,
         ];
         yield 'with trailing slash' => [
             'www.example.org/test',
-            RedirectDecision::ALLOW,
+            RedirectDecision::BLOCK,
             'https://www.example.org/test/',
-            RedirectDecision::ALLOW,
+            RedirectDecision::BLOCK,
         ];
         yield 'with wildcard' => [
             'www.example.org/*',
-            RedirectDecision::ALLOW,
+            RedirectDecision::BLOCK,
             'https://www.example.org/test/page.html',
-            RedirectDecision::ALLOW,
+            RedirectDecision::BLOCK,
         ];
         yield 'with wildcard composed' => [
             'www.example.org/*/test/*.html',
-            RedirectDecision::ALLOW,
+            RedirectDecision::BLOCK,
             'https://www.example.org/sub/sub/test/page.html',
-            RedirectDecision::ALLOW,
+            RedirectDecision::BLOCK,
         ];
     }
 }

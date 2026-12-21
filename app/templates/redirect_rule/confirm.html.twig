@@ -1,11 +1,11 @@
 {% extends 'base.new.html.twig' %}
 
-{% if decision == 'warn' %}
-    {% set title = 'UrlRewriting.redirect.warn.title' | trans %}
-    {% set content = 'UrlRewriting.redirect.warn.content' | trans %}
-{% elseif decision == 'block' %}
-    {% set title = 'UrlRewriting.redirect.block.title' | trans %}
-    {% set content = 'UrlRewriting.redirect.block.content' | trans %}
+{% if decision.value == 'warn' %}
+    {% set title = 'LinkProtection.redirect.warn.title' | trans %}
+    {% set content = 'LinkProtection.redirect.warn.content' | trans %}
+{% elseif decision.value == 'block' %}
+    {% set title = 'LinkProtection.redirect.block.title' | trans %}
+    {% set content = 'LinkProtection.redirect.block.content' | trans %}
 {% endif %}
 
 {% block title %}{{ title }}{% endblock %}
@@ -14,29 +14,31 @@
     <div class="wrapper wrapper--small wrapper--center wrapper--vertical-center">
         <div class="panel panel--rounded panel--shadow text--center">
             <div>
-                <img src="{{ asset('img/agent-j-logo-desktop.svg') }}" alt="AgentJ">
+                <img src="{{ domain_logo_asset(domain) }}" alt="Domain logo">
             </div>
 
-            <div class="flow flow--small">
-                <div class="text--big text--bold">
+            <div class="flow">
+                <h1>
                     {{ title }}
-                </div>
+                </h1>
 
-                <div data-test="content">
+                <p data-test="content">
                     {{ content | raw }}
-                </div>
-            </div>
+                </p>
 
-            {% if decision == 'warn' %}
-                <a
-                    href={{ destination }}
-                    class="button button--primary"
-                    data-test="confirm-button"
-                    style="margin-top: 1em;"
-                >
-                    {{ 'UrlRewriting.redirect.confirm' | trans }}
-                </a>
-            {% endif %}
+                {% if decision.value == 'warn' %}
+                    <p>
+                        <a
+                            href={{ destination }}
+                            class="button button--primary"
+                            data-test="confirm-button"
+                        >
+                            {{ 'LinkProtection.redirect.confirm' | trans }}
+                        </a>
+
+                    </p>
+                {% endif %}
+            </div>
         </div>
     </div>
 {% endblock %}

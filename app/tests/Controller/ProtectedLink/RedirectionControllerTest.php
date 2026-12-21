@@ -2,6 +2,7 @@
 
 namespace App\Tests\Controller\ProtectedLink;
 
+use App\Enum\RedirectDecision;
 use App\Tests\Factory\ProtectedLinkFactory;
 use App\Tests\Factory\RedirectRuleFactory;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -30,38 +31,52 @@ class RedirectionControllerTest extends WebTestCase
         $this->translator = $this->client->getContainer()->get(TranslatorInterface::class);
     }
 
+    public function testProtectedLinkWithAllowDecisionShouldRedirect(): void
+    {
+        $destionationUrl = 'https://www.example.org/test/img/tux.png';
+        $protectedLink = ProtectedLinkFactory::new()->create([
+            'destination' => $destionationUrl,
+        ]);
+        RedirectRuleFactory::new()
+            ->create([
+                'matchingPattern' => '*.example.org/*/img/*',
+                'decision' => RedirectDecision::ALLOW,
+            ]);
+
+        $url = $this->urlGenerator->generate('protected_link_redirect', [
+            'token' => $protectedLink->getToken(),
+        ]);
+        $this->client->request(Request::METHOD_GET, $url);
+
+        self::assertResponseRedirects($destionationUrl);
+    }
+
     public function testProtectedLinkWithWarnDecisionShouldTriggerWarningMessage(): void
     {
         $protectedLink = ProtectedLinkFactory::new()->create([
             'destination' => 'https://www.example.org/test/img/tux.png',
         ]);
+        RedirectRuleFactory::new()
+            ->create([
+                'matchingPattern' => '*.example.org/*/img/*',
+                'decision' => RedirectDecision::WARN
+            ]);
+
         $url = $this->urlGenerator->generate('protected_link_redirect', [
             'token' => $protectedLink->getToken(),
         ]);
-        RedirectRuleFactory::new()
-            ->warn()
-            ->withMatchingPattern('*.example.org/*/img/*')
-            ->create();
-
         $this->client->request(Request::METHOD_GET, $url);
 
         // Warning text is displayed
-        $expected = $this->translator->trans('UrlRewriting.redirect.warn.content', locale: 'en');
-        $expected = explode('<br />', $expected);
-        // Text first part
+        $expected = $this->translator->trans('LinkProtection.redirect.warn.content', locale: 'en');
         self::assertSelectorTextContains(
             '[data-test="content"]',
-            $expected[0],
-        );
-        // Text second part (after line return)
-        self::assertSelectorTextContains(
-            '[data-test="content"]',
-            $expected[1],
+            $expected,
         );
         // Confirm button is displayed
         self::assertSelectorTextSame(
             '[data-test="confirm-button"]',
-            $this->translator->trans('UrlRewriting.redirect.confirm', locale: 'en'),
+            $this->translator->trans('LinkProtection.redirect.confirm', locale: 'en'),
         );
     }
 
@@ -70,18 +85,19 @@ class RedirectionControllerTest extends WebTestCase
         $protectedLink = ProtectedLinkFactory::new()->create([
             'destination' => 'https://www.example.org/test/img/tux.png',
         ]);
+        RedirectRuleFactory::new()
+            ->create([
+                'matchingPattern' => '*.example.org/*/img/*',
+                'decision' => RedirectDecision::BLOCK,
+            ]);
+
         $url = $this->urlGenerator->generate('protected_link_redirect', [
             'token' => $protectedLink->getToken(),
         ]);
-        RedirectRuleFactory::new()
-            ->block()
-            ->withMatchingPattern('*.example.org/*/img/*')
-            ->create();
-
         $this->client->request(Request::METHOD_GET, $url);
 
         // Block text is displayed
-        $expected = $this->translator->trans('UrlRewriting.redirect.block.content', locale: 'en');
+        $expected = $this->translator->trans('LinkProtection.redirect.block.content', locale: 'en');
         self::assertSelectorTextSame(
             '[data-test="content"]',
             $expected,
@@ -90,5 +106,25 @@ class RedirectionControllerTest extends WebTestCase
         self::assertSelectorNotExists(
             '[data-test="confirm-button"]',
         );
+    }
+
+    public function testProtectedLinkWithNoMatchingRuleShouldRedirect(): void
+    {
+        $destionationUrl = 'https://www.example.org/test/img/tux.png';
+        $protectedLink = ProtectedLinkFactory::new()->create([
+            'destination' => $destionationUrl,
+        ]);
+        RedirectRuleFactory::new()
+            ->create([
+                'matchingPattern' => '*.example.org/img/*',
+                'decision' => RedirectDecision::BLOCK
+            ]);
+
+        $url = $this->urlGenerator->generate('protected_link_redirect', [
+            'token' => $protectedLink->getToken(),
+        ]);
+        $this->client->request(Request::METHOD_GET, $url);
+
+        self::assertResponseRedirects($destionationUrl);
     }
 }

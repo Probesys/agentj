@@ -3,8 +3,10 @@
 namespace App\Controller\ProtectedLink;
 
 use App\Enum\RedirectDecision;
+use App\Repository\DomainRepository;
 use App\Repository\ProtectedLinkRepository;
 use App\Service\RedirectionService;
+use App\Util\Email;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Response;
@@ -17,33 +19,34 @@ class RedirectionController extends AbstractController
         private bool $isLinkProtectionEnabled,
         private ProtectedLinkRepository $protectedLinkRepository,
         private RedirectionService $redirectionService,
+        private DomainRepository $domainRepository,
     ) {
     }
 
     #[Route(path: '/i/{token}', name: 'protected_link_redirect', methods: ['GET'])]
     public function redirectProtectedLink(string $token): Response
     {
+        $link = $this->protectedLinkRepository->findOneByToken($token);
+
         // If link protection has been set off, allow all ProtectedLinks
         if (!$this->isLinkProtectionEnabled) {
-            return $this->redirect('/');
+            return $this->redirect($link->getDestination());
         }
-
-        $link = $this->protectedLinkRepository->findOneByToken($token);
 
         $decision = $this->redirectionService->checkLink($link);
 
         // Redirect according to the decision
         if ($decision === RedirectDecision::ALLOW) {
             return $this->redirect($link->getDestination());
-        } elseif ($decision === RedirectDecision::WARN) {
-            return $this->render('redirect_rule/confirm.html.twig', [
-                'destination' => $link->getDestination(),
-                'decision' => RedirectDecision::WARN->value,
-            ]);
         } else {
+            $domain = $this->domainRepository->findOneByDomain(
+                Email::extractDomain($link->getRecipient()),
+            );
+
             return $this->render('redirect_rule/confirm.html.twig', [
                 'destination' => $link->getDestination(),
-                'decision' => RedirectDecision::BLOCK->value,
+                'decision' => $decision,
+                'domain' => $domain,
             ]);
         }
     }

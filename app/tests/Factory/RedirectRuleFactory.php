@@ -36,38 +36,38 @@ final class RedirectRuleFactory extends PersistentObjectFactory
         ;
     }
 
-    public function withMatchingPattern(string $pattern): static
-    {
-        return $this->with([
-            'matchingPattern' => $pattern,
-        ]);
-    }
+    // public function withMatchingPattern(string $pattern): static
+    // {
+    //     return $this->with([
+    //         'matchingPattern' => $pattern,
+    //     ]);
+    // }
 
-    public function withRedirectDecision(RedirectDecision $decision): static
-    {
-        return $this->with([
-            'decision' => $decision,
-        ]);
-    }
+    // public function withRedirectDecision(RedirectDecision $decision): static
+    // {
+    //     return $this->with([
+    //         'decision' => $decision,
+    //     ]);
+    // }
 
-    public function allow(): static
-    {
-        return $this->with([
-            'decision' => RedirectDecision::ALLOW,
-        ]);
-    }
+    // public function allow(): static
+    // {
+    //     return $this->with([
+    //         'decision' => RedirectDecision::ALLOW,
+    //     ]);
+    // }
 
-    public function warn(): static
-    {
-        return $this->with([
-            'decision' => RedirectDecision::WARN,
-        ]);
-    }
+    // public function warn(): static
+    // {
+    //     return $this->with([
+    //         'decision' => RedirectDecision::WARN,
+    //     ]);
+    // }
 
-    public function block(): static
-    {
-        return $this->with([
-            'decision' => RedirectDecision::BLOCK,
-        ]);
-    }
+    // public function block(): static
+    // {
+    //     return $this->with([
+    //         'decision' => RedirectDecision::BLOCK,
+    //     ]);
+    // }
 }
