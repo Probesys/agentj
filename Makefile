@@ -39,6 +39,14 @@ test: ## Run the test suite (can take FILE, FILTER, TEST_RESULTS and COVERAGE ar
 		$(FILTER) \
 		$(FILE)
 
+.PHONY: test-mailguard
+test-mailguard: ## Run the Mailguard Go tests
+ifdef NO_DOCKER
+	go -C mailguard test -race ./...
+else
+	docker run --rm --volume "$(CURDIR)/mailguard:/src:ro" --workdir /src golang:1.25 go test -race ./...
+endif
+
 .PHONY: lint
 lint: LINTER ?= all
 lint: ## Execute the linters (can take a LINTER argument)

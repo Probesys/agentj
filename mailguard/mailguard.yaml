@@ -1,0 +1,3 @@
+listeners:
+  before_amavis:
+    listen: "tcp::8892"

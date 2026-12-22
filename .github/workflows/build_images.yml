@@ -21,6 +21,7 @@ jobs:
           - service: policyd-rate-limit
           - service: smtp
           - service: senderverifmilter
+          - service: mailguard
     permissions:
       packages: write
       contents: read
