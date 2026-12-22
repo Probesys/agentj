@@ -105,11 +105,18 @@ services:
       - .env
     depends_on:
       - opendkim
+      - mailguard
     volumes:
       - postqueue:/var/spool/postfix
       - sslcerts:/etc/postfix-in/ssl/
     ports:
       - $SMTP_LISTEN_ADDR:$SMTP_PORT:25
+
+  mailguard:
+    image: probesys38/agentj_mailguard:$VERSION
+    build:
+      context: ./mailguard
+    restart: unless-stopped
 
   outsmtp:
     image: probesys38/agentj_smtp:$VERSION

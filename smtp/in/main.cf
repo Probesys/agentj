@@ -29,7 +29,11 @@ recipient_delimiter = +
 inet_interfaces = all
 
 milter_default_action = tempfail
-smtpd_milters = inet:opendkim:8891
+# In passthrough mode, skip Mailguard quickly if it does not respond.
+smtpd_milters =
+    inet:opendkim:8891
+    { inet:mailguard:8892, default_action=accept,
+      connect_timeout=2s, command_timeout=2s, content_timeout=2s }
 non_smtpd_milters = inet:opendkim:8891
 
 transport_maps = proxy:mysql:/etc/postfix-common/mysql-transport_map.cf,
