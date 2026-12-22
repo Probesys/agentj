@@ -259,7 +259,6 @@ class MessageService
                 $user,
                 $senderEmailAddress,
             ),
-            default => throw new \LogicException("{$rule} rule is invalid here."),
         };
     }
 
