@@ -1,0 +1,46 @@
+{% extends 'base.new.html.twig' %}
+
+{% if decision.value == 'warn' %}
+    {% set title = 'LinkProtection.redirect.warn.title' | trans %}
+    {% set content = 'LinkProtection.redirect.warn.content' | trans %}
+{% elseif decision.value == 'block' %}
+    {% set title = 'LinkProtection.redirect.block.title' | trans %}
+    {% set content = 'LinkProtection.redirect.block.content' | trans %}
+{% endif %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block body %}
+    <div class="pop-in wrapper wrapper--smaller wrapper--center">
+        <div class="panel panel--rounded panel--border panel--shadow panel--padding-large flow flow--large text--center">
+            <img
+                src="{{ domain_logo_asset(domain) }}"
+                alt="Domain logo"
+                class="pop-in__logo"
+            >
+
+            <div class="flow">
+                <div class="flow flow--small">
+                    <h1>{{ title }}</h1>
+
+                    <p class="text--secondary" data-test="content">
+                        {{ content }}
+                    </p>
+
+                    {% if decision.value == 'warn' %}
+                        <p>
+                            <a
+                                href={{ destination }}
+                                class="button button--primary"
+                                data-test="confirm-button"
+                            >
+                                {{ 'LinkProtection.redirect.confirm' | trans }}
+                            </a>
+
+                        </p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

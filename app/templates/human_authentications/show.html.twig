@@ -15,9 +15,13 @@
 {% endblock %}
 
 {% block body %}
-    <div class="human-authentication wrapper wrapper--smaller wrapper--center">
-        <div class="panel panel--rounded panel--padding-large flow flow--large">
-            <img src="{{ domain_logo_asset(domain) }}" class="human-authentication__logo">
+    <div class="pop-in wrapper wrapper--smaller wrapper--center">
+        <div class="panel panel--rounded panel--border panel--shadow panel--padding-large flow flow--large">
+            <img
+                src="{{ domain_logo_asset(domain) }}"
+                alt="Domain logo"
+                class="pop-in__logo"
+            >
 
             <div class="flow">
                 {% if not verified %}

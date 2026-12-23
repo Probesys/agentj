@@ -673,3 +673,8 @@ Search.SizeMin: 'Taille minimum'
 Search.StartDate: 'Date de début'
 Search.Subject: Objet
 Search.Title: 'Recherche avancée'
+LinkProtection.redirect.block.content: "Vous avez essayé d'accéder à une destination qui a été bloquée."
+LinkProtection.redirect.block.title: 'Destination bloquée'
+LinkProtection.redirect.confirm: Accéder
+LinkProtection.redirect.warn.content: 'Vous vous appretez à accéder à une destination protégée. Êtes-vous sûr de vouloir ouvrir ce lien ?'
+LinkProtection.redirect.warn.title: 'Destination protégée'

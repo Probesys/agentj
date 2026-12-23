@@ -1,4 +1,4 @@
-{% extends 'base_security.html.twig' %}
+{% extends 'base.new.html.twig' %}
 
 {% block body %}
     <form
@@ -23,48 +23,50 @@
             {% endif %}
         {% endif %}
     >
-        <div class="h-100 ">
-            <div class="col-lg-4 col-md-6 col-sm-12 text-center pb-4 m-auto login">
-                <div>
-                    <img src="{{ asset('img/agent-j-logo-desktop.svg') }}" alt="AgentJ">
-                </div>
-
-                <p data-test="confirm-content">
-                    {% if action == 'authorized' %}
-                        {{ 'Portal.Messages.confirmAuthorize' | trans({
-                            'from': messageRecipient.message.fromAddr,
-                        }) }}
-                    {% elseif action == 'banned' %}
-                        {{ 'Portal.Messages.confirmBan' | trans({
-                            'from': messageRecipient.message.fromAddr,
-                        }) }}
-                    {% elseif action == 'restore' %}
-                        {{ 'Portal.Messages.confirmRestore' | trans({
-                            'from': messageRecipient.message.fromAddr,
-                            'subject': messageRecipient.message.subject,
-                        }) }}
-                    {% elseif action == 'unsubscribe' %}
-                        {{ 'Portal.Messages.confirmUnsubscribe' | trans({
-                            'from': messageRecipient.message.fromAddr,
-                            'subject': messageRecipient.message.subject,
-                        }) }}
-                    {% endif %}
-                </p>
-
-                <button
-                    type="submit"
-                    class="btn btn-primary"
-                    data-test="confirm-button"
+        <div class="pop-in wrapper wrapper--smaller wrapper--center">
+            <div class="panel panel--rounded panel--border panel--shadow panel--padding-large flow flow--large text--center">
+                <img
+                    src="{{ asset('img/agent-j-logo-desktop.svg') }}"
+                    alt="AgentJ"
+                    class="pop-in__logo"
                 >
-                    {{ 'Portal.Messages.confirm' | trans }}
-                </button>
+
+                <div class="flow">
+                    <div class="flow flow--small">
+                        <p class="text--secondary" data-test="confirm-content">
+                            {% if action == 'authorized' %}
+                                {{ 'Portal.Messages.confirmAuthorize' | trans({
+                                    'from': messageRecipient.message.fromAddr,
+                                }) }}
+                            {% elseif action == 'banned' %}
+                                {{ 'Portal.Messages.confirmBan' | trans({
+                                    'from': messageRecipient.message.fromAddr,
+                                }) }}
+                            {% elseif action == 'restore' %}
+                                {{ 'Portal.Messages.confirmRestore' | trans({
+                                    'from': messageRecipient.message.fromAddr,
+                                    'subject': messageRecipient.message.subject,
+                                }) }}
+                            {% elseif action == 'unsubscribe' %}
+                                {{ 'Portal.Messages.confirmUnsubscribe' | trans({
+                                    'from': messageRecipient.message.fromAddr,
+                                    'subject': messageRecipient.message.subject,
+                                }) }}
+                            {% endif %}
+                        </p>
+
+                        <p>
+                            <button
+                                type="submit"
+                                class="button button--primary"
+                                data-test="confirm-button"
+                            >
+                                {{ 'Portal.Messages.confirm' | trans }}
+                            </button>
+                        </p>
+                    </div>
+                </div>
             </div>
         </div>
     </form>
-
-    <style>
-        img {
-            max-width: 100%;
-        }
-    </style>
 {% endblock %}

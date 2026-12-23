@@ -23,3 +23,11 @@
 .panel--rounded {
     border-radius: var(--border-radius);
 }
+
+.panel--shadow {
+    box-shadow: var(--box-shadow);
+}
+
+.panel--border {
+    border: var(--border);
+}
