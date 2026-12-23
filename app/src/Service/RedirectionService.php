@@ -3,14 +3,18 @@
 namespace App\Service;
 
 use App\Entity\ProtectedLink;
+use App\Entity\ProtectedLinkVisit;
 use App\Entity\RedirectRule;
 use App\Enum\RedirectDecision;
 use App\Repository\RedirectRuleRepository;
+use DateTimeImmutable;
+use Doctrine\ORM\EntityManagerInterface;
 
 class RedirectionService
 {
     public function __construct(
         private RedirectRuleRepository $redirectRuleRepository,
+        private EntityManagerInterface $entityManager,
     ) {
     }
 
@@ -33,6 +37,17 @@ class RedirectionService
 
         // If no matching, allow by default
         return RedirectDecision::ALLOW;
+    }
+
+    public function trackVisit(ProtectedLink $link, RedirectDecision $decision): void
+    {
+        $visit = new ProtectedLinkVisit();
+        $visit->setProtectedLink($link);
+        $visit->setDecision($decision);
+        $visit->setCreatedAt(new DateTimeImmutable());
+
+        $this->entityManager->persist($visit);
+        $this->entityManager->flush();
     }
 
     private function checkLinkMatchRule(string $destination, RedirectRule $rule): ?RedirectDecision
