@@ -1,27 +1,29 @@
-{% extends 'base_security.html.twig' %}
+{% extends 'base.new.html.twig' %}
+
+{% block title %}{{ 'Portal.Messages.confirmAuthorize' | trans }}{% endblock %}
 
 {% block body %}
-    <div class="h-100 ">
-        <div class="col-lg-4 col-md-6 col-sm-12 text-center pb-4 m-auto login">
-            <div>
-                <img src="{{ asset('img/agent-j-logo-desktop.svg') }}" alt="AgentJ">
+    <div class="pop-in wrapper wrapper--smaller wrapper--center">
+        <div class="panel panel--rounded panel--border panel--shadow panel--padding-large flow flow--large text--center">
+            <img
+                src="{{ asset('img/agent-j-logo-desktop.svg') }}"
+                alt="AgentJ"
+                class="pop-in__logo"
+            >
+
+            <div class="flow">
+                <div class="flow flow--small">
+                    <p class="text--secondary" data-test="confirm-content">
+                        {{ 'Portal.Messages.authorized.senderAuthorized' | trans }}
+                    </p>
+
+                    <p>
+                        <a class="button button--primary" href="{{ path('message', { type: 'authorized' }) }}">
+                            {{ 'Portal.Messages.authorized.backToMessages' | trans }}
+                        </a>
+                    </p>
+                </div>
             </div>
-
-            <p>
-                {{ 'Portal.Messages.authorized.senderAuthorized' | trans }}
-            </p>
-
-            <p>
-                <a class="btn btn-primary" href="{{ path('message', { type: 'authorized' }) }}">
-                    {{ 'Portal.Messages.authorized.backToMessages' | trans }}
-                </a>
-            </p>
         </div>
     </div>
-
-    <style>
-        img {
-            max-width: 100%;
-        }
-    </style>
 {% endblock %}
