@@ -25,6 +25,7 @@ enum LogAction: string implements TranslatableInterface
     case DeleteBatchSenderRule = 'delete batch sender rule';
     case AuthenticationRequestSent = 'Authentification request sent';
     case MessageContentDisplayed = 'message content displayed';
+    case Impersonationg = 'impersonating';
 
     public function trans(TranslatorInterface $translator, ?string $locale = null): string
     {
