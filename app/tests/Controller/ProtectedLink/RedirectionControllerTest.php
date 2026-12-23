@@ -5,6 +5,8 @@ namespace App\Tests\Controller\ProtectedLink;
 use App\Enum\RedirectDecision;
 use App\Tests\Factory\ProtectedLinkFactory;
 use App\Tests\Factory\RedirectRuleFactory;
+use App\Tests\Trait\RestoreEnv;
+use Override;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -17,22 +19,35 @@ class RedirectionControllerTest extends WebTestCase
 {
     use Factories;
     use ResetDatabase;
+    use RestoreEnv;
 
     private KernelBrowser $client;
     private UrlGeneratorInterface $urlGenerator;
     private TranslatorInterface $translator;
 
+    #[Override]
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->backupEnv();
 
         $this->client = static::createClient();
         $this->urlGenerator = $this->client->getContainer()->get(UrlGeneratorInterface::class);
         $this->translator = $this->client->getContainer()->get(TranslatorInterface::class);
     }
 
+    #[Override]
+    protected function tearDown(): void
+    {
+        $this->restoreEnv();
+
+        parent::tearDown();
+    }
+
     public function testProtectedLinkWithAllowDecisionShouldRedirect(): void
     {
+        $this->setEnvVar('FEATURE_FLAG_LINK_PROTECTION', 'true');
         $destionationUrl = 'https://www.example.org/test/img/tux.png';
         $protectedLink = ProtectedLinkFactory::new()->create([
             'destination' => $destionationUrl,
@@ -53,6 +68,7 @@ class RedirectionControllerTest extends WebTestCase
 
     public function testProtectedLinkWithWarnDecisionShouldTriggerWarningMessage(): void
     {
+        $this->setEnvVar('FEATURE_FLAG_LINK_PROTECTION', 'true');
         $protectedLink = ProtectedLinkFactory::new()->create([
             'destination' => 'https://www.example.org/test/img/tux.png',
         ]);
@@ -82,6 +98,7 @@ class RedirectionControllerTest extends WebTestCase
 
     public function testProtectedLinkWithBlockDecisionShouldTriggerBlockMessage(): void
     {
+        $this->setEnvVar('FEATURE_FLAG_LINK_PROTECTION', 'true');
         $protectedLink = ProtectedLinkFactory::new()->create([
             'destination' => 'https://www.example.org/test/img/tux.png',
         ]);
@@ -110,6 +127,7 @@ class RedirectionControllerTest extends WebTestCase
 
     public function testProtectedLinkWithNoMatchingRuleShouldRedirect(): void
     {
+        $this->setEnvVar('FEATURE_FLAG_LINK_PROTECTION', 'true');
         $destionationUrl = 'https://www.example.org/test/img/tux.png';
         $protectedLink = ProtectedLinkFactory::new()->create([
             'destination' => $destionationUrl,
@@ -126,5 +144,14 @@ class RedirectionControllerTest extends WebTestCase
         $this->client->request(Request::METHOD_GET, $url);
 
         self::assertResponseRedirects($destionationUrl);
+    }
+
+    private function setEnvVar(string $name, string $value): void
+    {
+        self::ensureKernelShutdown();
+
+        $this->setEnv($name, $value);
+
+        $this->client = static::createClient();
     }
 }
