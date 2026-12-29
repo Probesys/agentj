@@ -24,6 +24,7 @@ use App\Tests\MessageHelper;
 use Doctrine\ORM\EntityManagerInterface;
 use RuntimeException;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Ldap\Adapter\AdapterInterface;
 use Symfony\Component\Ldap\Adapter\CollectionInterface;
@@ -386,8 +387,8 @@ class LdapImportCommandTest extends KernelTestCase
 
         $result = self::executeCommand('agentj:import-ldap', ['connectorId' => $connector->getId()]);
 
-        self::assertNotSame(0, $result->getStatusCode());
-        self::assertStringContainsString('Connector no longer exists', $result->getDisplay());
+        self::assertSame(Command::FAILURE, $result->getStatusCode());
+        self::assertStringContainsString('Could not reload the LDAP connector.', $result->getDisplay());
         LdapConnectorFactory::assert()->notExists(['id' => $connector->getId()]);
         UserFactory::assert()->notExists(['email' => 'charlie@example.com']);
     }
@@ -432,8 +433,8 @@ class LdapImportCommandTest extends KernelTestCase
             $container->get(GroupService::class),
         ));
 
-        self::assertSame(1, $tester->execute(['connectorId' => $connectorId]));
-        self::assertStringContainsString('Transient connector read failure', $tester->getDisplay());
+        self::assertSame(Command::FAILURE, $tester->execute(['connectorId' => $connectorId]));
+        self::assertStringContainsString('Could not reload the LDAP connector.', $tester->getDisplay());
         $em->clear();
 
         $failedConnector = LdapConnectorFactory::repository()->find($connectorId);
@@ -462,14 +463,25 @@ class LdapImportCommandTest extends KernelTestCase
             'originConnector' => $connector,
             'ldapDN' => self::ACCOUNT_DN,
         ]);
+        $error = 'LDAP search failed on ldap://internal for alix@example.com at ' . self::ACCOUNT_DN;
         $query = $this->createStub(QueryInterface::class);
-        $query->method('execute')->willThrowException(new LdapException('LDAP search failed'));
+        $query->method('execute')->willThrowException(new LdapException($error));
         $this->stubLdap([self::USER_FILTER => $query]);
 
-        $result = self::executeCommand('agentj:import-ldap', ['connectorId' => $connector->getId()]);
-        self::assertNotSame(0, $result->getStatusCode());
+        $tester = new CommandTester(self::$application->find('agentj:import-ldap'));
+        $status = $tester->execute(['connectorId' => $connector->getId()], ['capture_stderr_separately' => true]);
+        self::assertSame(Command::FAILURE, $status);
+        $stdout = $tester->getDisplay();
+        $stderr = $tester->getErrorOutput();
+        self::assertStringContainsString('Searching for LDAP users.', $stdout);
+        self::assertStringNotContainsString('LDAP user import failed.', $stdout);
+        self::assertStringContainsString('LDAP user import failed.', $stderr);
+        foreach (['ldap://internal', 'alix@example.com', self::ACCOUNT_DN] as $privateDetail) {
+            self::assertStringNotContainsString($privateDetail, $stdout . $stderr);
+        }
         self::getContainer()->get(EntityManagerInterface::class)->clear();
 
+        self::assertSame($error, LdapConnectorFactory::repository()->find($connector->getId())->getLastErrorResult());
         $retainedUser = UserFactory::repository()->find(['email' => 'alix@example.com']);
         self::assertSame($user->getId(), $retainedUser->getId());
         self::assertSame(self::ACCOUNT_DN, $retainedUser->getLdapDN());

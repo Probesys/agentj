@@ -67,28 +67,31 @@ class LdapImportCommand extends Command
 
         $this->io = new SymfonyStyle($input, $output);
         $connectorId = $input->getArgument('connectorId');
+        $this->io->writeln(sprintf('Starting LDAP import for connector %d.', $connectorId));
 
         // Keep the LDAP configuration read at the start even when the managed connector is reloaded.
         $configuration = $this->em->getRepository(LdapConnector::class)->find($connectorId);
         $this->connector = $configuration;
         if (!$configuration) {
-            $this->handleError('Connector not found');
+            $this->io->getErrorStyle()->error('Connector not found');
             return Command::FAILURE;
         }
 
         if ($this->connector->isImportOngoing()) {
-            $this->io->error('An import is already running for this connector.');
+            $this->io->getErrorStyle()->error('An import is already running for this connector.');
             return Command::FAILURE;
         }
 
+        $this->io->writeln('Saving the import marker.');
         $this->connector->startImport();
         $this->em->persist($this->connector);
         $this->em->flush();
 
+        $this->io->writeln('Connecting to LDAP.');
         try {
             $this->ldap = $this->ldapService->bind($this->connector);
         } catch (ConnectionException $exception) {
-            $this->handleError($exception->getMessage());
+            $this->handleError('Could not connect to LDAP.', $exception->getMessage());
             return Command::FAILURE;
         }
 
@@ -96,7 +99,8 @@ class LdapImportCommand extends Command
         try {
             $usersResult = $this->importUsers($configuration);
         } catch (Exception $e) {
-            $this->handleError($e->getMessage(), $configuration);
+            $summary = $this->connector === null ? 'Could not reload the LDAP connector.' : 'LDAP user import failed.';
+            $this->handleError($summary, $e->getMessage(), $configuration);
             return Command::FAILURE;
         }
 
@@ -105,11 +109,12 @@ class LdapImportCommand extends Command
             try {
                 $groupsResult = $this->importGroups($configuration);
             } catch (Exception $e) {
-                $this->handleError($e->getMessage());
+                $this->handleError('LDAP group import failed.', $e->getMessage());
                 return Command::FAILURE;
             }
         }
 
+        $this->io->writeln('Rebuilding group sender rules.');
         $this->groupService->updateSenderRules();
 
         $this->connector->finishImportWithSuccess([
@@ -118,6 +123,7 @@ class LdapImportCommand extends Command
         ]);
         $this->em->persist($this->connector);
         $this->em->flush();
+        $this->io->writeln('LDAP import completed.');
 
         return Command::SUCCESS;
     }
@@ -135,16 +141,24 @@ class LdapImportCommand extends Command
         $sharedWithAttribute = $configuration->getLdapSharedWithField();
 
         if ($ldapQuery = $configuration->getLdapUserFilter()) {
+            $this->io->writeln('Searching for LDAP users.');
             $query = $this->ldap->query($configuration->getLdapBaseDN(), $ldapQuery);
 
             $results = $query->execute();
             $results = $this->ldapService->filterUserResultOnDomain($results, $configuration);
+            $total = count($results);
+            $this->io->writeln(sprintf('LDAP user entries to process: %d.', $total));
             $targetGroupIds = $configuration->getTargetGroups()
                 ->map(static fn (Group $group) => $group->getId())
                 ->toArray();
             $connectorId = $configuration->getId();
 
+            $entryNumber = 0;
             foreach ($results as $entry) {
+                if (++$entryNumber % 100 === 0) {
+                    $this->io->writeln(sprintf('Processing LDAP user entry %d/%d.', $entryNumber, $total));
+                }
+
                 $listEmails = $entry->getAttribute($mailAttribute) ?? [];
 
                 if (count($listEmails) === 0) {
@@ -364,10 +378,12 @@ class LdapImportCommand extends Command
             }
             $priorityMax = $this->em->getRepository(Group::class)->getMaxPriorityforDomain($domain);
 
+            $this->io->writeln('Searching for LDAP groups.');
             $results = $query->execute();
             $nbGroupUpdated = 0;
             $nbGroupCreated = 0;
             $results = $this->ldapService->filterGroupResultWihtoutMembers($results, $groupMemberAttribute);
+            $this->io->writeln(sprintf('LDAP groups to process: %d.', count($results)));
 
             foreach ($results as $ldapGroup) {
                 /* @var $ldapGroup Entry */
@@ -420,9 +436,9 @@ class LdapImportCommand extends Command
         }
     }
 
-    private function handleError(string $message, ?LdapConnector $configuration = null): void
+    private function handleError(string $summary, string $message, ?LdapConnector $configuration = null): void
     {
-        $this->io->error($message);
+        $this->io->getErrorStyle()->error($summary);
 
         $connector = $this->connector;
         if ($connector === null && $configuration !== null) {
