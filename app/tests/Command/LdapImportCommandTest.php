@@ -487,6 +487,71 @@ class LdapImportCommandTest extends KernelTestCase
         self::assertSame(self::ACCOUNT_DN, $retainedUser->getLdapDN());
     }
 
+    public function testStopImportOfCurrentEntryIfAliasLoopDetected(): void
+    {
+        $domain = DomainFactory::createOne(['domain' => 'example.com']);
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $connector = LdapConnectorFactory::createOne([
+            'domain' => $domain,
+            'targetGroups' => [],
+            'ldapUserFilter' => self::USER_FILTER,
+            'synchronize_group' => true,
+            'ldapGroupFilter' => self::GROUP_FILTER,
+            'ldapGroupNameField' => 'cn',
+            'ldapGroupMemberField' => 'member',
+        ]);
+        $groupDn = 'cn=imported,ou=users,dc=example,dc=com';
+        $secondAccountDn = 'uid=charlie,ou=users,dc=example,dc=com';
+        $this->stubLdap([
+            self::USER_FILTER => $this->ldapResult(
+                new Entry(self::ACCOUNT_DN, [
+                    'mail' => ['alix@example.com', 'alias@example.com'],
+                    'uid' => ['alix'],
+                    'displayName' => ['Alix Example'],
+                    'alias' => ['charlie@example.com'],
+                ]),
+                new Entry($secondAccountDn, [
+                    'mail' => ['charlie@example.com'],
+                    'uid' => ['charlie'],
+                    'alias' => ['alix@example.com'],
+                ]),
+            ),
+            self::GROUP_FILTER => $this->ldapResult(new Entry($groupDn, [
+                'cn' => ['Imported'],
+                'member' => [self::ACCOUNT_DN, $secondAccountDn],
+            ])),
+        ]);
+
+        self::executeCommand('agentj:import-ldap', ['connectorId' => $connector->getId()])
+            ->assertCommandIsSuccessful();
+        $em->clear();
+
+        $user = UserFactory::repository()->find(['email' => 'alix@example.com']);
+        $userCharlie = UserFactory::repository()->find(['email' => 'charlie@example.com']);
+        $userAlias = UserFactory::repository()->find(['email' => 'alias@example.com']);
+        $group = GroupFactory::repository()->find(['ldapDN' => $groupDn]);
+        // Domain user, user alix, charlie and alias aliases
+        UserFactory::assert()->count(4);
+        self::assertNotNull($userCharlie->getLdapDN()); // Alias has been updated with LDAP User
+        self::assertNull($userAlias->getLdapDN());
+        self::assertEqualsCanonicalizing(
+            [$group->getId()],
+            $user->getGroups()->map(fn (Group $group) => $group->getId())->toArray(),
+        );
+        self::assertSame(
+            [$group->getId()],
+            $userCharlie->getGroups()->map(fn (Group $group) => $group->getId())->toArray(),
+        );
+        self::assertSame(
+            [],
+            $userAlias->getGroups()->map(fn (Group $group) => $group->getId())->toArray(),
+        );
+        self::assertEqualsCanonicalizing(
+            [$user->getId(), $userCharlie->getId()],
+            $group->getUsers()->map(fn (User $member) => $member->getId())->toArray(),
+        );
+    }
+
     /**
      * @param array<string, QueryInterface> $queries
      */
