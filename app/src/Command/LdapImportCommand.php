@@ -168,7 +168,12 @@ class LdapImportCommand extends Command
                 // We consider that the first email of the list is the main email of the user.
                 $emailAddress = $listEmails[0];
 
-                $user = $this->findOrCreateUser($emailAddress, $configuration);
+                $listAliases = [];
+                if ($aliasAttribute) {
+                    $listAliases = $entry->getAttribute($aliasAttribute) ?? [];
+                }
+
+                $user = $this->findOrCreateUser($emailAddress, $configuration, $listAliases);
 
                 if (!$user) {
                     continue;
@@ -177,11 +182,6 @@ class LdapImportCommand extends Command
                 $this->updateUserFromLdap($user, $entry, $emailAddress, $configuration->getLdapRealNameField());
 
                 $this->em->persist($user);
-
-                $listAliases = [];
-                if ($aliasAttribute) {
-                    $listAliases = $entry->getAttribute($aliasAttribute) ?? [];
-                }
 
                 $listAliases = array_merge($listAliases, $listEmails);
                 $listAliases = array_unique($listAliases);
@@ -252,8 +252,14 @@ class LdapImportCommand extends Command
         }
     }
 
-    private function findOrCreateUser(string $emailAddress, LdapConnector $configuration): ?User
-    {
+    /**
+     * @param array<int, string> $aliases
+     */
+    private function findOrCreateUser(
+        string $emailAddress,
+        LdapConnector $configuration,
+        array $aliases = [],
+    ): ?User {
         if (!Email::validate($emailAddress)) {
             return null;
         }
@@ -278,6 +284,25 @@ class LdapImportCommand extends Command
             return null;
         }
 
+        if (count($aliases) > 0) {
+            $parentCandidates = $this->em->getRepository(User::class)->findBy([
+                'email' => $aliases,
+            ]);
+
+            if (count($parentCandidates) > 0) {
+                // Compute if at least one linked user is a regular user (not alias).
+                $atLeastOneOriginalUser = array_any($parentCandidates, function (User $parent) {
+                    return $parent->getOriginalUser() === null;
+                });
+
+                // If all parents are aliases, do not create user.
+                if (!$atLeastOneOriginalUser) {
+                    $this->io->getErrorStyle()->warning('Cannot create an alias linked only to aliases.');
+                    return null;
+                }
+            }
+        }
+
         $user = new User();
         $user->setPolicy($domain->getPolicy());
         $user->setOriginConnector($this->connector);
@@ -297,6 +322,11 @@ class LdapImportCommand extends Command
 
     private function createAlias(User $user, string $aliasEmail): void
     {
+        // It's not possible to create alias of alias
+        if ($user->isAlias()) {
+            return;
+        }
+
         if (!Email::validate($aliasEmail)) {
             return;
         }
@@ -321,6 +351,12 @@ class LdapImportCommand extends Command
         }
 
         $alias = $this->em->getRepository(User::class)->findOneBy(['email' => $aliasEmail]);
+
+        // Prevent the alias to be created if it creates a loop with its parent.
+        if ($alias && $user->getOriginalUser() === $alias) {
+            return;
+        }
+
         if (!$alias) {
             $alias = new User();
             $alias->setOriginConnector($this->connector);
