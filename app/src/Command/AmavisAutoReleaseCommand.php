@@ -100,6 +100,11 @@ class AmavisAutoReleaseCommand extends Command
             $recipient = $messageRecipient->getAddress();
 
             $recipientUser = $this->findUserRecipient($recipient);
+            if (!$recipientUser) {
+                $messageRecipient->setStatus(MessageStatus::UNTREATED);
+                $this->messageRecipientRepository->save($messageRecipient, flush: false);
+                continue;
+            }
 
             $recipientOriginalUser = $recipientUser->getOriginalUser();
             if ($recipientOriginalUser) {
