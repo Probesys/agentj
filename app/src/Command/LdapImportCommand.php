@@ -13,6 +13,7 @@ use App\Service\UserService;
 use App\Util\Email;
 use Doctrine\ORM\EntityManagerInterface;
 use Exception;
+use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -32,15 +33,15 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 )]
 class LdapImportCommand extends Command
 {
-    private LdapConnector $connector;
+    private ?LdapConnector $connector = null;
     private Ldap $ldap;
     private SymfonyStyle $io;
     private int $nbUserUpdated;
     private int $nbUserCreated;
     private int $nbAliasCreated;
 
-    /** @var array<User> */
-    private array $newUsers = [];
+    /** @var array<int, true> */
+    private array $newUserIds = [];
 
     public function __construct(
         private EntityManagerInterface $em,
@@ -62,52 +63,58 @@ class LdapImportCommand extends Command
         $this->nbUserUpdated = 0;
         $this->nbUserCreated = 0;
         $this->nbAliasCreated = 0;
+        $this->newUserIds = [];
 
         $this->io = new SymfonyStyle($input, $output);
         $connectorId = $input->getArgument('connectorId');
+        $this->io->writeln(sprintf('Starting LDAP import for connector %d.', $connectorId));
 
-        $connector = $this->em->getRepository(LdapConnector::class)->find($connectorId);
-        if (!$connector) {
-            $this->handleError('Connector not found');
+        // Keep the LDAP configuration read at the start even when the managed connector is reloaded.
+        $configuration = $this->em->getRepository(LdapConnector::class)->find($connectorId);
+        $this->connector = $configuration;
+        if (!$configuration) {
+            $this->io->getErrorStyle()->error('Connector not found');
             return Command::FAILURE;
         }
-
-        $this->connector = $connector;
 
         if ($this->connector->isImportOngoing()) {
-            $this->io->error('An import is already running for this connector.');
+            $this->io->getErrorStyle()->error('An import is already running for this connector.');
             return Command::FAILURE;
         }
 
+        $this->io->writeln('Saving the import marker.');
         $this->connector->startImport();
         $this->em->persist($this->connector);
         $this->em->flush();
 
+        $this->io->writeln('Connecting to LDAP.');
         try {
             $this->ldap = $this->ldapService->bind($this->connector);
         } catch (ConnectionException $exception) {
-            $this->handleError($exception->getMessage());
+            $this->handleError('Could not connect to LDAP.', $exception->getMessage());
             return Command::FAILURE;
         }
 
         $usersResult = [];
         try {
-            $usersResult = $this->importUsers();
+            $usersResult = $this->importUsers($configuration);
         } catch (Exception $e) {
-            $this->handleError($e->getMessage());
+            $summary = $this->connector === null ? 'Could not reload the LDAP connector.' : 'LDAP user import failed.';
+            $this->handleError($summary, $e->getMessage(), $configuration);
             return Command::FAILURE;
         }
 
         $groupsResult = [];
-        if ($this->connector->isSynchronizeGroup()) {
+        if ($configuration->isSynchronizeGroup()) {
             try {
-                $groupsResult = $this->importGroups();
+                $groupsResult = $this->importGroups($configuration);
             } catch (Exception $e) {
-                $this->handleError($e->getMessage());
+                $this->handleError('LDAP group import failed.', $e->getMessage());
                 return Command::FAILURE;
             }
         }
 
+        $this->io->writeln('Rebuilding group sender rules.');
         $this->groupService->updateSenderRules();
 
         $this->connector->finishImportWithSuccess([
@@ -116,6 +123,7 @@ class LdapImportCommand extends Command
         ]);
         $this->em->persist($this->connector);
         $this->em->flush();
+        $this->io->writeln('LDAP import completed.');
 
         return Command::SUCCESS;
     }
@@ -126,20 +134,31 @@ class LdapImportCommand extends Command
      * @throws NotBoundException
      * @throws LdapException
      */
-    private function importUsers(): array
+    private function importUsers(LdapConnector $configuration): array
     {
-        $mailAttribute = $this->connector->getLdapEmailField();
-        $aliasAttribute = $this->connector->getLdapAliasField();
-        $sharedWithAttribute = $this->connector->getLdapSharedWithField();
+        $mailAttribute = $configuration->getLdapEmailField();
+        $aliasAttribute = $configuration->getLdapAliasField();
+        $sharedWithAttribute = $configuration->getLdapSharedWithField();
 
-        if ($this->connector->getLdapUserFilter()) {
-            $ldapQuery = $this->connector->getLdapUserFilter();
-            $query = $this->ldap->query($this->connector->getLdapBaseDN(), $ldapQuery);
+        if ($ldapQuery = $configuration->getLdapUserFilter()) {
+            $this->io->writeln('Searching for LDAP users.');
+            $query = $this->ldap->query($configuration->getLdapBaseDN(), $ldapQuery);
 
             $results = $query->execute();
-            $results = $this->ldapService->filterUserResultOnDomain($results, $this->connector);
+            $results = $this->ldapService->filterUserResultOnDomain($results, $configuration);
+            $total = count($results);
+            $this->io->writeln(sprintf('LDAP user entries to process: %d.', $total));
+            $targetGroupIds = $configuration->getTargetGroups()
+                ->map(static fn (Group $group) => $group->getId())
+                ->toArray();
+            $connectorId = $configuration->getId();
 
+            $entryNumber = 0;
             foreach ($results as $entry) {
+                if (++$entryNumber % 100 === 0) {
+                    $this->io->writeln(sprintf('Processing LDAP user entry %d/%d.', $entryNumber, $total));
+                }
+
                 $listEmails = $entry->getAttribute($mailAttribute) ?? [];
 
                 if (count($listEmails) === 0) {
@@ -149,16 +168,15 @@ class LdapImportCommand extends Command
                 // We consider that the first email of the list is the main email of the user.
                 $emailAddress = $listEmails[0];
 
-                $user = $this->findOrCreateUser($emailAddress);
+                $user = $this->findOrCreateUser($emailAddress, $configuration);
 
                 if (!$user) {
                     continue;
                 }
 
-                $this->updateUserFromLdap($user, $entry, $emailAddress);
+                $this->updateUserFromLdap($user, $entry, $emailAddress, $configuration->getLdapRealNameField());
 
                 $this->em->persist($user);
-                $this->em->flush();
 
                 $listAliases = [];
                 if ($aliasAttribute) {
@@ -180,7 +198,7 @@ class LdapImportCommand extends Command
                     }, []);
 
                     foreach ($listSharedWith as $sharedWithEmail) {
-                        $sharedUser = $this->findOrCreateUser($sharedWithEmail);
+                        $sharedUser = $this->findOrCreateUser($sharedWithEmail, $configuration);
 
                         if ($sharedUser) {
                             $sharedUser->addOwnedSharedBox($user);
@@ -188,9 +206,17 @@ class LdapImportCommand extends Command
                     }
                 }
 
-                $this->assignTargetGroupsToUser($user);
+                $this->assignTargetGroupsToUser($user, $targetGroupIds);
 
                 $this->userService->syncUserAndAliases($user);
+
+                // The user and aliases have been flushed; keep their rules out of subsequent flushes.
+                $this->connector = null;
+                $this->em->clear();
+                $this->connector = $this->em->find(LdapConnector::class, $connectorId);
+                if (!$this->connector) {
+                    throw new RuntimeException('Connector no longer exists');
+                }
             }
         }
 
@@ -210,9 +236,9 @@ class LdapImportCommand extends Command
     private function updateUserFromLdap(
         User $user,
         Entry $entry,
-        string $emailAddress
+        string $emailAddress,
+        ?string $realNameAttribute,
     ): void {
-        $realNameAttribute = $this->connector->getLdapRealNameField();
         $attribute = $entry->getAttribute($realNameAttribute);
         $fullname = $attribute ? $attribute[0] : null;
 
@@ -221,12 +247,12 @@ class LdapImportCommand extends Command
         $user->setFullname($fullname);
         $user->setUsername($emailAddress);
 
-        if (!in_array($user, $this->newUsers)) {
+        if (!isset($this->newUserIds[$user->getId()])) {
             $this->nbUserUpdated++;
         }
     }
 
-    private function findOrCreateUser(string $emailAddress): ?User
+    private function findOrCreateUser(string $emailAddress, LdapConnector $configuration): ?User
     {
         if (!Email::validate($emailAddress)) {
             return null;
@@ -259,12 +285,12 @@ class LdapImportCommand extends Command
         $user->setDomain($domain);
         $user->setPriority(RuleAddressService::computePriority($emailAddress));
         $user->setRoles('["ROLE_USER"]');
-        $user->setHumanAuthenticationEnabled($this->connector->isLdapHumanAuthenticationEnabled());
-        $user->setReport($this->connector->isLdapReport());
+        $user->setHumanAuthenticationEnabled($configuration->isLdapHumanAuthenticationEnabled());
+        $user->setReport($configuration->isLdapReport());
         $this->em->persist($user);
         $this->em->flush();
         $this->nbUserCreated++;
-        $this->newUsers[] = $user;
+        $this->newUserIds[(int) $user->getId()] = true;
 
         return $user;
     }
@@ -299,8 +325,14 @@ class LdapImportCommand extends Command
             $alias = new User();
             $alias->setOriginConnector($this->connector);
             $this->nbAliasCreated++;
+        } elseif (
+            $alias->getUsername() === $aliasEmail
+            && $alias->getOriginalUser() === $user
+            && $alias->getDomain() === $domain
+        ) {
+            $user->addAlias($alias);
+            return;
         }
-
 
         $alias->setEmail($aliasEmail);
         $alias->setUsername($aliasEmail);
@@ -313,14 +345,14 @@ class LdapImportCommand extends Command
         $this->em->flush();
     }
 
-    private function assignTargetGroupsToUser(User $user): void
+    /** @param array<int, int|null> $targetGroupIds */
+    private function assignTargetGroupsToUser(User $user, array $targetGroupIds): void
     {
-        $targetGroups = $this->connector->getTargetGroups();
-
-        if ($targetGroups->isEmpty()) {
+        if ($targetGroupIds === []) {
             return;
         }
 
+        $targetGroups = $this->em->getRepository(Group::class)->findBy(['id' => $targetGroupIds]);
         foreach ($targetGroups as $group) {
             $user->addGroup($group);
         }
@@ -332,22 +364,26 @@ class LdapImportCommand extends Command
     /**
      * @return array<string, int>|null
      */
-    private function importGroups(): ?array
+    private function importGroups(LdapConnector $configuration): ?array
     {
-        $realNameAttribute = $this->connector->getLdapGroupNameField();
-        $groupMemberAttribute = $this->connector->getLdapGroupMemberField();
+        $realNameAttribute = $configuration->getLdapGroupNameField();
+        $groupMemberAttribute = $configuration->getLdapGroupMemberField();
 
-        if ($this->connector->getLdapGroupFilter()) {
-            $ldapQuery = $this->connector->getLdapGroupFilter();
-            $query = $this->ldap->query($this->connector->getLdapBaseDN(), $ldapQuery);
+        if ($ldapQuery = $configuration->getLdapGroupFilter()) {
+            $query = $this->ldap->query($configuration->getLdapBaseDN(), $ldapQuery);
 
-            $priorityMax = $this->em->getRepository(Group::class)
-                                    ->getMaxPriorityforDomain($this->connector->getDomain());
+            $domain = $this->em->find(Domain::class, $configuration->getDomain()->getId());
+            if (!$domain) {
+                throw new RuntimeException('Connector domain no longer exists');
+            }
+            $priorityMax = $this->em->getRepository(Group::class)->getMaxPriorityforDomain($domain);
 
+            $this->io->writeln('Searching for LDAP groups.');
             $results = $query->execute();
             $nbGroupUpdated = 0;
             $nbGroupCreated = 0;
             $results = $this->ldapService->filterGroupResultWihtoutMembers($results, $groupMemberAttribute);
+            $this->io->writeln(sprintf('LDAP groups to process: %d.', count($results)));
 
             foreach ($results as $ldapGroup) {
                 /* @var $ldapGroup Entry */
@@ -356,11 +392,11 @@ class LdapImportCommand extends Command
                 if (!$group) {
                     $group = new Group();
                     $group->setLdapDN($ldapGroup->getDn());
-                    $group->setPolicy($this->connector->getDomain()->getPolicy());
+                    $group->setPolicy($domain->getPolicy());
                     $group->setActive(false);
                     $group->setPriority($priorityMax);
                     $group->setOverrideUser(false);
-                    $group->setDomain($this->connector->getDomain());
+                    $group->setDomain($domain);
                     $group->setWbRule('none');
                     $group->setOriginConnector($this->connector);
                     $isNew = true;
@@ -371,7 +407,7 @@ class LdapImportCommand extends Command
                 $this->em->persist($group);
                 $nbGroupUpdated = $isNew ? $nbGroupUpdated : $nbGroupUpdated = $nbGroupUpdated + 1;
                 $nbGroupCreated = $isNew ? $nbGroupCreated = $nbGroupCreated + 1 : $nbGroupCreated;
-                $this->addMembersToLdapGroup($ldapGroup, $group);
+                $this->addMembersToLdapGroup($ldapGroup, $group, $groupMemberAttribute);
             }
 
             $result = [
@@ -389,11 +425,9 @@ class LdapImportCommand extends Command
         return null;
     }
 
-    private function addMembersToLdapGroup(Entry $ldapGroup, Group $group): void
+    private function addMembersToLdapGroup(Entry $ldapGroup, Group $group, ?string $groupMemberAttribute): void
     {
-        $members = [];
-        $groupMemberfield = $this->connector->getLdapGroupMemberField();
-        $members = $ldapGroup->getAttribute($groupMemberfield) ? $ldapGroup->getAttribute($groupMemberfield) : [];
+        $members = $ldapGroup->getAttribute($groupMemberAttribute) ?: [];
         foreach ($members as $member) {
             $user = $this->em->getRepository(User::class)->findOneByLdapDN($member);
             if ($user) {
@@ -402,12 +436,31 @@ class LdapImportCommand extends Command
         }
     }
 
-    private function handleError(string $message): void
+    private function handleError(string $summary, string $message, ?LdapConnector $configuration = null): void
     {
-        $this->io->error($message);
+        $this->io->getErrorStyle()->error($summary);
 
-        $this->connector->finishImportWithError($message);
-        $this->em->persist($this->connector);
+        $connector = $this->connector;
+        if ($connector === null && $configuration !== null) {
+            // A failed read after clear() has left us without a managed connector.
+            try {
+                $connector = $this->em->find(LdapConnector::class, $configuration->getId());
+            } catch (Exception) {
+                return;
+            }
+
+            $startedAt = $configuration->getImportStartedAt();
+            if ($connector?->getImportStartedAt()?->getTimestamp() !== $startedAt?->getTimestamp()) {
+                return;
+            }
+        }
+
+        if ($connector === null) {
+            return;
+        }
+
+        $connector->finishImportWithError($message);
+        $this->em->persist($connector);
         $this->em->flush();
     }
 }
