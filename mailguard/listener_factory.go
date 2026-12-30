@@ -36,7 +36,11 @@ func newMilterServer(ctx context.Context, config listenerConfig) (*milter.Server
 		if len(mailguardID) != len(normalizedID) || !strings.EqualFold(mailguardID, normalizedID) {
 			return nil, fmt.Errorf("invalid AUTHSERV_DOMAIN (or DOMAIN) %q: expected a DNS hostname of at most 243 ASCII characters", config.authservDomain)
 		}
-		authenticator := authentication{resolver: net.DefaultResolver, authservID: mailguardID}
+		authenticator := authentication{
+			resolver:     net.DefaultResolver,
+			authservID:   mailguardID,
+			domainExists: dmarcDomainExists,
+		}
 		openDKIMID := "opendkim." + config.authservDomain
 		return milter.NewServer(
 			milter.WithMilter(func() milter.Milter {

@@ -23,8 +23,9 @@ import (
 const authenticationTimeout = 4 * time.Second
 
 type authentication struct {
-	resolver   spf.Resolver
-	authservID string
+	resolver     spf.Resolver
+	authservID   string
+	domainExists func(context.Context, string) (bool, error)
 }
 
 func (a authentication) results(ctx context.Context, ip net.IP, helo, sender, from string, signatures []*authres.DKIMResult) string {
@@ -57,7 +58,7 @@ func (a authentication) results(ctx context.Context, ip net.IP, helo, sender, fr
 		<-spfDone
 		return spfResult
 	}
-	status := a.dmarcResult(ctx, from, spfDomain, awaitSPF, signatures)
+	status, policy := a.dmarcResult(ctx, from, spfDomain, awaitSPF, signatures)
 	<-spfDone
 
 	parts := []string{a.authservID, "spf=" + string(spfResult)}
@@ -75,6 +76,9 @@ func (a authentication) results(ctx context.Context, ip net.IP, helo, sender, fr
 	result := "dmarc=" + status
 	if from != "" {
 		result += " header.from=" + from
+	}
+	if policy != "" {
+		result += " policy.dmarc=" + policy
 	}
 	return strings.Join(append(parts, result), ";\r\n\t")
 }
@@ -157,22 +161,20 @@ func cleanOpenDKIMResults(value string) (string, bool) {
 	return cleaned.String(), true
 }
 
-func (a authentication) dmarcResult(ctx context.Context, from, spfDomain string, awaitSPF func() spf.Result, signatures []*authres.DKIMResult) string {
+func (a authentication) dmarcResult(ctx context.Context, from, spfDomain string, awaitSPF func() spf.Result, signatures []*authres.DKIMResult) (status, disposition string) {
 	if from == "" {
-		return "permerror"
+		return "permerror", ""
 	}
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	lookup := a.dmarcLookup(ctx)
-	// Only the alignment modes matter here; Mailguard does not apply the
-	// requested disposition, which can depend on whether the domain exists.
 	policy, err := dmarc.Discover(from, lookup, nil)
 	if err != nil {
-		return "temperror"
+		return "temperror", ""
 	}
 	if policy.Raw == "" {
-		return "none"
+		return "none", ""
 	}
 
 	// Either alignment can establish a pass. Buffer both results so the
@@ -185,16 +187,29 @@ func (a authentication) dmarcResult(ctx context.Context, from, spfDomain string,
 		alignments <- dmarcSPFAlignment(from, spfDomain, awaitSPF(), policy.Record.ASPF, lookup)
 	}()
 
-	status := "fail"
+	status = "fail"
 	for range 2 {
 		switch <-alignments {
 		case "pass":
-			return "pass"
+			return "pass", ""
 		case "temperror":
 			status = "temperror"
 		}
 	}
-	return status
+	if status != "fail" {
+		return status, ""
+	}
+	if policy.Inherited && policy.Record.NonExistentPolicy != "" {
+		// The TXT answers are cached. Resolve existence only when it can
+		// affect the disposition of a message that failed alignment.
+		policy, err = dmarc.Discover(from, lookup, func(domain string) (bool, error) {
+			return a.domainExists(ctx, domain)
+		})
+		if err != nil {
+			return status, ""
+		}
+	}
+	return status, policy.Applied
 }
 
 func dmarcDKIMAlignment(from string, signatures []*authres.DKIMResult, mode dmarc.AlignmentMode, lookup dmarc.TXTResolver) string {

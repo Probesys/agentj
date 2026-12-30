@@ -2,6 +2,8 @@
 
 Mailguard is a Go milter for AgentJ. Postfix calls it after OpenDKIM on the incoming SMTP service, before forwarding the message to Amavis. The `authentication` pipeline takes the local DKIM verdict from OpenDKIM, checks SPF and DMARC, and adds an `Authentication-Results` header. Postfix continues delivery if Mailguard is unavailable.
 
+On a DMARC failure, Mailguard includes `policy.dmarc` when it can determine the policy for the From domain.
+
 ## Configuration
 
 The container reads `/etc/mailguard.yaml` by default. Use `-config <path>` to select another configuration file. The [default file](mailguard.yaml) contains one listener:

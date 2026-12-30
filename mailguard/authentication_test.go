@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -24,14 +26,28 @@ func (d authenticationDNS) LookupTXT(_ context.Context, name string) ([]string, 
 }
 
 func TestAuthenticationResults(t *testing.T) {
-	evaluator := authentication{authservID: "mailguard.mx.installation.example", resolver: authenticationDNS{records: map[string][]string{
-		"sender.example":                     {"v=spf1 ip4:192.0.2.1 -all"},
-		"_dmarc.sender.example":              {"v=DMARC1; p=reject; adkim=s; aspf=s"},
-		"_dmarc.recipient.example":           {"v=DMARC1; p=reject"},
-		"dept.recipient.example":             {"v=spf1 redirect=%{o}.spf.example"},
-		"dept.recipient.example.spf.example": {"v=spf1 ip4:192.0.2.1 -all"},
-		"_dmarc.dept.recipient.example":      {"v=DMARC1; p=reject; psd=n"},
-	}}}
+	evaluator := authentication{
+		authservID: "mailguard.mx.installation.example",
+		resolver: authenticationDNS{records: map[string][]string{
+			"sender.example":                     {"v=spf1 ip4:192.0.2.1 -all"},
+			"_dmarc.sender.example":              {"v=DMARC1; p=reject; adkim=s; aspf=s"},
+			"_dmarc.recipient.example":           {"v=DMARC1; p=reject"},
+			"dept.recipient.example":             {"v=spf1 redirect=%{o}.spf.example"},
+			"dept.recipient.example.spf.example": {"v=spf1 ip4:192.0.2.1 -all"},
+			"_dmarc.dept.recipient.example":      {"v=DMARC1; p=reject; psd=n"},
+			"_dmarc.policy.example":              {"v=DMARC1; p=reject; sp=quarantine; np=reject; t=y; psd=n"},
+		}},
+		domainExists: func(_ context.Context, domain string) (bool, error) {
+			switch domain {
+			case "existing.policy.example":
+				return true, nil
+			case "missing.policy.example":
+				return false, nil
+			default:
+				return false, errors.New("DNS unavailable")
+			}
+		},
+	}
 
 	for _, tt := range []struct {
 		name        string
@@ -71,7 +87,7 @@ func TestAuthenticationResults(t *testing.T) {
 			from:        "recipient.example",
 			openDKIM:    "opendkim.agentj; dkim=pass header.d=sender.example header.i=@recipient.example",
 			signed:      true,
-			wantClauses: []string{"spf=pass smtp.mailfrom=sender.example", "dkim=pass header.d=sender.example", "dmarc=fail header.from=recipient.example"},
+			wantClauses: []string{"spf=pass smtp.mailfrom=sender.example", "dkim=pass header.d=sender.example", "dmarc=fail header.from=recipient.example policy.dmarc=reject"},
 		},
 		{
 			name:        "one aligned signature among multiple signatures",
@@ -87,7 +103,7 @@ func TestAuthenticationResults(t *testing.T) {
 			from:        "recipient.example",
 			openDKIM:    `opendkim.agentj; dkim=fail reason="signature invalid; verification failed" header.d=recipient.example`,
 			signed:      true,
-			wantClauses: []string{"dkim=fail header.d=recipient.example", "dmarc=fail header.from=recipient.example"},
+			wantClauses: []string{"dkim=fail header.d=recipient.example", "dmarc=fail header.from=recipient.example policy.dmarc=reject"},
 		},
 		{
 			name:        "null reverse path uses HELO",
@@ -105,7 +121,7 @@ func TestAuthenticationResults(t *testing.T) {
 			name:        "independent organizational domain does not align with its parent",
 			sender:      "alice@dept.recipient.example",
 			from:        "recipient.example",
-			wantClauses: []string{"spf=pass smtp.mailfrom=dept.recipient.example", "dmarc=fail header.from=recipient.example"},
+			wantClauses: []string{"spf=pass smtp.mailfrom=dept.recipient.example", "dmarc=fail header.from=recipient.example policy.dmarc=reject"},
 		},
 		{
 			name:        "no upstream result on a signed message",
@@ -120,6 +136,24 @@ func TestAuthenticationResults(t *testing.T) {
 			from:        "unknown.example",
 			wantClauses: []string{"dkim=none", "dmarc=none header.from=unknown.example"},
 		},
+		{
+			name:        "existing subdomain uses sp and test mode",
+			sender:      "alice@sender.example",
+			from:        "existing.policy.example",
+			wantClauses: []string{"dmarc=fail header.from=existing.policy.example policy.dmarc=none"},
+		},
+		{
+			name:        "non-existent subdomain uses np and test mode",
+			sender:      "alice@sender.example",
+			from:        "missing.policy.example",
+			wantClauses: []string{"dmarc=fail header.from=missing.policy.example policy.dmarc=quarantine"},
+		},
+		{
+			name:        "unavailable existence check leaves policy unknown",
+			sender:      "alice@sender.example",
+			from:        "unavailable.policy.example",
+			wantClauses: []string{"dmarc=fail header.from=unavailable.policy.example"},
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			signatures := openDKIMResults(tt.openDKIM, tt.signed)
@@ -127,8 +161,9 @@ func TestAuthenticationResults(t *testing.T) {
 			if !strings.HasPrefix(got, "mailguard.mx.installation.example;") {
 				t.Fatalf("unexpected authserv-id: %s", got)
 			}
+			clauses := strings.Split(got, ";\r\n\t")
 			for _, clause := range tt.wantClauses {
-				if !strings.Contains(got, ";\r\n\t"+clause) {
+				if !slices.Contains(clauses, clause) {
 					t.Errorf("missing clause %q in %s", clause, got)
 				}
 			}
