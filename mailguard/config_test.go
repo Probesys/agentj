@@ -1,9 +1,9 @@
 package main
 
 import (
-	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -13,31 +13,34 @@ func TestLoadConfig(t *testing.T) {
 listeners:
   before_amavis:
     listen: "tcp::8892"
+    pipeline: [authentication]
   after_amavis:
     listen: "tcp:127.0.0.1:8893"
 `)
-	addresses, err := loadConfig(path)
+	addresses, err := loadConfig(path, "mx.installation.example")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]string{
-		"before_amavis": ":8892",
-		"after_amavis":  "127.0.0.1:8893",
+	want := map[string]listenerConfig{
+		"before_amavis": {Listen: "tcp::8892", Pipeline: []milterStage{stageAuthentication}, authservDomain: "mx.installation.example"},
+		"after_amavis":  {Listen: "tcp:127.0.0.1:8893", authservDomain: "mx.installation.example"},
 	}
-	if !maps.Equal(addresses, want) {
+	if !reflect.DeepEqual(addresses, want) {
 		t.Fatalf("listeners = %v, want %v", addresses, want)
 	}
 }
 
 func TestLoadConfigSingleListener(t *testing.T) {
 	path := writeTestConfig(t, `listeners: {before_amavis: {listen: "tcp::8892"}}`)
-	addresses, err := loadConfig(path)
+	listeners, err := loadConfig(path, "mx.installation.example")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]string{"before_amavis": ":8892"}
-	if !maps.Equal(addresses, want) {
-		t.Fatalf("listeners = %v, want %v", addresses, want)
+	want := map[string]listenerConfig{
+		"before_amavis": {Listen: "tcp::8892", authservDomain: "mx.installation.example"},
+	}
+	if !reflect.DeepEqual(listeners, want) {
+		t.Fatalf("listeners = %v, want %v", listeners, want)
 	}
 }
 
@@ -51,11 +54,11 @@ func TestLoadConfigRejectsInvalidConfiguration(t *testing.T) {
 	}{
 		{"no listeners", `listeners: {}`, "configure at least one listener"},
 		{"missing port", `listeners: {inbound: {listen: "tcp::"}}`, `listener "inbound": listen must be a TCP address`},
-		{"unknown field", `listeners: {inbound: {listen: "tcp::8892", pipeline: []}}`, "field pipeline not found"},
+		{"unknown field", `listeners: {inbound: {listen: "tcp::8892", unknown: []}}`, "field unknown not found"},
 		{"multiple documents", listener + "\n---\n" + listener, "expected a single YAML document"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := loadConfig(writeTestConfig(t, tt.source))
+			_, err := loadConfig(writeTestConfig(t, tt.source), "mx.installation.example")
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("expected error containing %q, got %v", tt.want, err)
 			}

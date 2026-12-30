@@ -1,3 +1,4 @@
 listeners:
   before_amavis:
     listen: "tcp::8892"
+    pipeline: [authentication]

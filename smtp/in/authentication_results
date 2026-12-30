@@ -1,0 +1,15 @@
+# Match only the authserv-id, before the optional version and first semicolon.
+# A quoted authserv-id may escape any of its characters with a backslash.
+/ (?(DEFINE)
+      (?<comment> \((?: [^()\\]++ | \\[^\r\n] | (?&comment) )*+\) )
+      (?<cfws> (?: [ \t\r\n]++ | (?&comment) )++ )
+      (?<escape> \\? )
+  )
+  \A Authentication-Results[ \t]*: (?&cfws)?
+  (?:
+      (?: opendkim | mailguard ) \. \Q@AUTHSERV_DOMAIN@\E
+    | " (?: \\?o\\?p\\?e\\?n\\?d\\?k\\?i\\?m | \\?m\\?a\\?i\\?l\\?g\\?u\\?a\\?r\\?d )
+        \\?\. @QUOTED_AUTHSERV_DOMAIN@ "
+  )
+  (?: (?&cfws) (?: [0-9]++ (?&cfws)? )? )? ;
+  /x IGNORE
