@@ -11,16 +11,20 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-func loadConfig(path string) (map[string]string, error) {
+type listenerConfig struct {
+	Listen   string        `yaml:"listen"`
+	Pipeline []milterStage `yaml:"pipeline"`
+
+	authservDomain string
+}
+
+func loadConfig(path, authservDomain string) (map[string]listenerConfig, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer file.Close()
 
-	type listenerConfig struct {
-		Listen string `yaml:"listen"`
-	}
 	var settings struct {
 		Listeners map[string]listenerConfig `yaml:"listeners"`
 	}
@@ -36,7 +40,6 @@ func loadConfig(path string) (map[string]string, error) {
 		return nil, errors.New("configure at least one listener")
 	}
 
-	addresses := make(map[string]string, len(settings.Listeners))
 	for name, listener := range settings.Listeners {
 		if strings.TrimSpace(name) == "" {
 			return nil, errors.New("listener name must not be empty")
@@ -45,7 +48,8 @@ func loadConfig(path string) (map[string]string, error) {
 		if _, port, err := net.SplitHostPort(address); !tcp || err != nil || port == "" {
 			return nil, fmt.Errorf(`listener %q: listen must be a TCP address with a port, for example "tcp::8892"`, name)
 		}
-		addresses[name] = address
+		listener.authservDomain = authservDomain
+		settings.Listeners[name] = listener
 	}
-	return addresses, nil
+	return settings.Listeners, nil
 }

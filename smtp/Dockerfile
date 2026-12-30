@@ -13,6 +13,7 @@ RUN --mount=type=cache,id=apt-cache,target=/var/cache/apt,sharing=locked \
     postfix \
     postfix-mysql \
     postfix-lmdb \
+    postfix-pcre \
     tzdata  \
     iproute2
 

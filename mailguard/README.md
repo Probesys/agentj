@@ -1,6 +1,6 @@
 # Mailguard
 
-Mailguard is a Go milter for AgentJ. Postfix calls it after OpenDKIM on the incoming SMTP service, before forwarding the message to Amavis. In passthrough mode, Mailguard accepts the message without requesting its headers or body or modifying it. Postfix continues delivery if Mailguard is unavailable.
+Mailguard is a Go milter for AgentJ. Postfix calls it after OpenDKIM on the incoming SMTP service, before forwarding the message to Amavis. The `authentication` pipeline takes the local DKIM verdict from OpenDKIM, checks SPF and DMARC, and adds an `Authentication-Results` header. Postfix continues delivery if Mailguard is unavailable.
 
 ## Configuration
 
@@ -10,9 +10,14 @@ The container reads `/etc/mailguard.yaml` by default. Use `-config <path>` to se
 listeners:
   before_amavis:
     listen: "tcp::8892"
+    pipeline: [authentication]
 ```
 
 `listeners` maps names to listener settings and must contain at least one entry. Each listener requires a `listen` address in `tcp:<host>:<port>` form. Omitting the host binds to all interfaces. The listener name identifies it in logs; Postfix uses the host and port configured in `smtpd_milters` to connect.
+
+Use `pipeline: [authentication]` to enable authentication on a listener. With an empty or omitted `pipeline`, Mailguard accepts the message without requesting its headers or body or modifying it.
+
+`AUTHSERV_DOMAIN` sets the hostname suffix shared by the OpenDKIM and Mailguard authentication service identifiers. It defaults to `DOMAIN`. Set a distinct value for each installation if several installations share the same `DOMAIN`.
 
 ## Tests
 

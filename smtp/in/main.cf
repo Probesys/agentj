@@ -28,12 +28,16 @@ mailbox_size_limit = 0
 recipient_delimiter = +
 inet_interfaces = all
 
+header_checks = pcre:/etc/postfix-in/authentication_results.pcre
+# Keep the local ID check out of MIME parts and attached messages.
+mime_header_checks =
+nested_header_checks =
 milter_default_action = tempfail
-# In passthrough mode, skip Mailguard quickly if it does not respond.
+# Skip Mailguard quickly if it cannot report authentication results.
 smtpd_milters =
     inet:opendkim:8891
     { inet:mailguard:8892, default_action=accept,
-      connect_timeout=2s, command_timeout=2s, content_timeout=2s }
+      connect_timeout=2s, command_timeout=2s, content_timeout=5s }
 non_smtpd_milters = inet:opendkim:8891
 
 transport_maps = proxy:mysql:/etc/postfix-common/mysql-transport_map.cf,
