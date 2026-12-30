@@ -4,6 +4,8 @@ Mailguard is a Go milter for AgentJ. Postfix calls it after OpenDKIM on the inco
 
 On a DMARC failure, Mailguard includes `policy.dmarc` when it can determine the policy for the From domain.
 
+Inbound SpamAssassin uses the local header for SPF, the general DKIM verdict and DMARC. Additional DKIM checks, such as author signatures, still use the original signatures. When the Mailguard result is unavailable, SPF and DKIM use their native checks. A native DMARC check requires `Mail::DMARC::PurePerl`, which is not installed in the default Amavis image.
+
 ## Configuration
 
 The container reads `/etc/mailguard.yaml` by default. Use `-config <path>` to select another configuration file. The [default file](mailguard.yaml) contains one listener:

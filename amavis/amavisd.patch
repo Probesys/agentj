@@ -267,3 +267,16 @@ diff -ruN AMA/Out/SQL/Log.pm Amavis/Out/SQL/Log.pm
            $msginfo->partition_tag, $mail_id,
            $sql_schema_version < 2.007000 ? untaint($rid)
              : ($r_seq_num, untaint($rid), $recip_local_yn, $r_content_type),
+diff --git a/SpamControl/SpamAssassin.pm b/SpamControl/SpamAssassin.pm
+--- a/SpamControl/SpamAssassin.pm
++++ b/SpamControl/SpamAssassin.pm
+@@ -693,5 +693,9 @@
++      my $conn = $msginfo->conn_obj;
+       my(%suppl_attrib) = (
+         'skip_prng_reseed' => 1,  # do not call srand(), we already did it
++        # The connection peer, unlike client_addr, is not set by XFORWARD.
++        !$conn || ($conn->socket_port // 0) != 10024 ? ()
++          : ('agentj_lmtp_peer' => $conn->client_ip),
+         'return_path'  => $msginfo->sender_smtp,
+         'recipients'   => [ map(qquote_rfc2821_local($_->recip_addr),
+                             @$per_recip_data[split(/,/, $rind_list)]) ],

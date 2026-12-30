@@ -39,6 +39,7 @@ RUN cd /usr/share/perl5/Amavis && patch -p1 < /root/amavisd.patch
 
 COPY conf/spamassassin/local.cf /etc/mail/spamassassin/local.cf
 RUN /usr/bin/sa-update
+COPY conf/spamassassin/authres/ /opt/agentj-authres/
 
 COPY conf/supervisor/supervisord.conf /etc/supervisord.conf
 COPY conf/amavis/*.conf /etc/

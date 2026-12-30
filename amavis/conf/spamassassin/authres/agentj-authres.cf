@@ -1,0 +1,45 @@
+authres_trusted_authserv mailguard.@AUTHSERV_DOMAIN@
+
+# The trusted SPF result is supplied by AgentJAuthRes. If it is absent,
+# verify SPF by DNS rather than taking a verdict from another header.
+ignore_received_spf_header 1
+
+# DKIM_INVALID also uses DKIM_VALID. Rules that inspect signature details
+# still use the signatures supplied by Amavis.
+full DKIM_VALID eval:check_agentj_dkim_valid()
+full DKIM_VERIFIED eval:check_agentj_dkim_valid()
+
+# SpamAssassin 4.0.1 ships these rules under the obsolete Dmarc plugin name.
+# Enable them for the loaded DMARC plugin with their packaged priorities,
+# flags and scores.
+ifplugin Mail::SpamAssassin::Plugin::DMARC
+header DMARC_PASS eval:check_dmarc_pass()
+describe DMARC_PASS DMARC pass policy
+priority DMARC_PASS 500
+tflags DMARC_PASS net nice
+reuse DMARC_PASS
+
+header DMARC_REJECT eval:check_dmarc_reject()
+describe DMARC_REJECT DMARC reject policy
+priority DMARC_REJECT 500
+tflags DMARC_REJECT net
+reuse DMARC_REJECT
+
+header DMARC_QUAR eval:check_dmarc_quarantine()
+describe DMARC_QUAR DMARC quarantine policy
+priority DMARC_QUAR 500
+tflags DMARC_QUAR net
+reuse DMARC_QUAR
+
+header DMARC_NONE eval:check_dmarc_none()
+describe DMARC_NONE DMARC none policy
+priority DMARC_NONE 500
+tflags DMARC_NONE net
+reuse DMARC_NONE
+
+header DMARC_MISSING eval:check_dmarc_missing()
+describe DMARC_MISSING Missing DMARC policy
+priority DMARC_MISSING 500
+tflags DMARC_MISSING net
+reuse DMARC_MISSING
+endif

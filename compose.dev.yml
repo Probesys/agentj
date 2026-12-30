@@ -126,6 +126,9 @@ services:
       - ./tests/opendkim.test.conf:/etc/opendkim.test.conf
       - ./tests/stubdns:/srv/stubdns
 
+  mailguard:
+    dns: 172.28.2.5
+
   smtp:
     dns: 172.28.2.5
 
