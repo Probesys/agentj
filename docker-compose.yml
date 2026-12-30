@@ -30,6 +30,7 @@ services:
     restart: unless-stopped
     environment:
       - AMAVIS_CONF=amavisd.conf
+      - AUTHSERV_DOMAIN=${AUTHSERV_DOMAIN:-${DOMAIN}}
     env_file:
       - .env
     depends_on:
