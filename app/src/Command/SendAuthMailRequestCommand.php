@@ -165,7 +165,8 @@ class SendAuthMailRequestCommand
                         . "\t{$fromName} <{$mailFrom}>"
                         . "\t{$message->getMailId()}"
                         . "\t{$message->getSenderAddress()->getEmail()}"
-                        . "\t{$subject}"
+                        . "\t{$subject}",
+                        OutputInterface::OUTPUT_RAW,
                     );
                 }
             }

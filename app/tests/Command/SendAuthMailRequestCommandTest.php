@@ -50,6 +50,23 @@ class SendAuthMailRequestCommandTest extends KernelTestCase
         ]);
     }
 
+    public function testAuthMailIsSentOnlyOnceWhenSubjectContainsFormattingTags(): void
+    {
+        $domain = DomainFactory::createOne();
+        $recipient = UserFactory::new()->user($domain)->create();
+        $sender = UserFactory::new()->user($domain)->create();
+        [$addrS, $addrR] = $this->setupAddresses($sender, $recipient);
+        $message = $this->setupMail($addrS, [$addrR], subject: '<fg=invalid>Hello</>');
+        $this->setupMessageToAuthenticate($message, '-6 hours');
+
+        $command = self::executeCommand('agentj:send-auth-mail-token');
+
+        $command->assertCommandIsSuccessful();
+        self::assertEmailCount(1);
+        $this->refresh($message);
+        self::assertNotSame(0, $message->getSendCaptcha());
+    }
+
     public function testAuthMailIsNotSentIfAlreadySentSinceLessThanOneDayAgo(): void
     {
         $domain = DomainFactory::createOne();
